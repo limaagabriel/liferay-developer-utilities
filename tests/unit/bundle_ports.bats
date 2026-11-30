@@ -442,3 +442,110 @@ _lp_feature_worktree() {
     [ ! -e "$master_dir/modules/test/playwright/.env.local" ]
     [ "$(cat "$master_dir/.gradle/gradle.properties")" = "a=1" ]
 }
+
+@test "ports.sh -p saves the requested offset and configures ports with it" {
+    _lp_make_port_fixture feature 3
+    local bundle_dir="$HOME/dev/bundles/feature"
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" -p 7 feature
+
+    [ "$status" -eq 0 ]
+    [ "$(cat "$bundle_dir/.worktree-port-offset")" = "7" ]
+    grep -q 'port="8087" protocol="HTTP/1.1"' "$bundle_dir/tomcat-x/conf/server.xml"
+}
+
+@test "ports.sh --port-offset overrides a saved offset and a later plain run keeps it" {
+    _lp_make_port_fixture feature 3
+    local bundle_dir="$HOME/dev/bundles/feature"
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" --port-offset 12 feature
+    [ "$status" -eq 0 ]
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" feature
+
+    [ "$status" -eq 0 ]
+    [ "$(cat "$bundle_dir/.worktree-port-offset")" = "12" ]
+    grep -q 'port="8092" protocol="HTTP/1.1"' "$bundle_dir/tomcat-x/conf/server.xml"
+}
+
+@test "ports.sh -p without a value fails and keeps the saved offset" {
+    _lp_make_port_fixture feature 3
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" feature -p
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Missing value for -p"* ]]
+    [ "$(cat "$HOME/dev/bundles/feature/.worktree-port-offset")" = "3" ]
+}
+
+@test "ports.sh -p rejects non-numeric, out-of-range and zero-padded offsets" {
+    _lp_make_port_fixture feature 3
+    local bad
+
+    for bad in abc 100 -5 00 07 1.5 99999999999999999999; do
+        run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" -p "$bad" feature
+
+        [ "$status" -ne 0 ]
+        [[ "$output" == *"Invalid port offset"* ]]
+        [ "$(cat "$HOME/dev/bundles/feature/.worktree-port-offset")" = "3" ]
+    done
+}
+
+@test "ports.sh -p accepts the boundary offsets 0, 1 and 99" {
+    _lp_make_port_fixture feature 3
+    local offset
+
+    for offset in 0 1 99; do
+        run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" -p "$offset" feature
+
+        [ "$status" -eq 0 ]
+        [ "$(cat "$HOME/dev/bundles/feature/.worktree-port-offset")" = "$offset" ]
+    done
+}
+
+@test "ports.sh -p fails for master without touching its files" {
+    local master_dir="$HOME/dev/projects/liferay-portal"
+    local bundle_dir="$HOME/dev/bundles/master"
+    _lp_write_worktree_properties "$master_dir" "$bundle_dir"
+    mkdir -p "$bundle_dir/tomcat-x/conf"
+    _lp_write_server_xml 8005 8080 8443 8009 > "$bundle_dir/tomcat-x/conf/server.xml"
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" -p 5 master
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"master always uses port offset 0"* ]]
+    [ ! -e "$bundle_dir/.worktree-port-offset" ]
+    grep -q '<Server port="8005"' "$bundle_dir/tomcat-x/conf/server.xml"
+}
+
+@test "ports.sh -p 0 pins default ports, refreshes worktree test settings and survives a plain run" {
+    _lp_make_port_fixture feature 3
+    local bundle_dir="$HOME/dev/bundles/feature"
+    local worktree="$HOME/dev/projects/liferay-portal-feature"
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" feature
+    [ "$status" -eq 0 ]
+    grep -q 'localhost:8083' "$worktree/test.testuser.properties"
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" -p 0 feature
+
+    [ "$status" -eq 0 ]
+    [ "$(cat "$bundle_dir/.worktree-port-offset")" = "0" ]
+    grep -q 'port="8080" protocol="HTTP/1.1"' "$bundle_dir/tomcat-x/conf/server.xml"
+    grep -q '^default.portal.url=http://localhost:8080$' "$worktree/test.testuser.properties"
+    ! grep -q '8083' "$worktree/test.testuser.properties"
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" feature
+
+    [ "$status" -eq 0 ]
+    [ "$(cat "$bundle_dir/.worktree-port-offset")" = "0" ]
+}
+
+@test "ports.sh fails when the saved offset file is empty" {
+    _lp_make_port_fixture feature 3
+    : > "$HOME/dev/bundles/feature/.worktree-port-offset"
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" feature
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Could not determine a valid port offset"* ]]
+}

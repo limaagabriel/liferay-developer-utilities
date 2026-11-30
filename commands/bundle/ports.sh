@@ -5,10 +5,19 @@ source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
 
 parse_arguments() {
     BRANCH=""
+    REQUESTED_OFFSET=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --help|-h) shift ;;
             --verbose|-v) shift ;;
+            --port-offset|-p)
+                [[ -n "$2" ]] || {
+                    lp_error "Missing value for $1"
+                    return 1 2>/dev/null || exit 1
+                }
+                REQUESTED_OFFSET="$2"
+                shift 2
+                ;;
             -*)
                 lp_error "Unknown option: $1"
                 return 1 2>/dev/null || exit 1
@@ -84,6 +93,33 @@ find_free_offset() {
     done
     lp_error "No free port offset between 1 and $_LP_MAX_PORT_OFFSET."
     return 1
+}
+
+is_plain_integer() {
+    local plain_integer='^(0|[1-9][0-9]*)$'
+    [[ "$1" =~ $plain_integer ]]
+}
+
+is_offset_in_range() {
+    is_plain_integer "$1" || return 1
+    [[ ${#1} -le ${#_LP_MAX_PORT_OFFSET} ]] || return 1
+    [[ "$1" -le "$_LP_MAX_PORT_OFFSET" ]]
+}
+
+validate_requested_offset() {
+    [[ -n "$REQUESTED_OFFSET" ]] || return 0
+    if [[ "$BRANCH" == "master" ]]; then
+        lp_error "master always uses port offset 0; --port-offset is not allowed."
+        return 1
+    fi
+    is_offset_in_range "$REQUESTED_OFFSET" && return 0
+    lp_error "Invalid port offset '$REQUESTED_OFFSET': expected an integer between 0 and $_LP_MAX_PORT_OFFSET."
+    return 1
+}
+
+save_requested_offset() {
+    [[ -n "$REQUESTED_OFFSET" ]] || return 0
+    echo "$REQUESTED_OFFSET" > "$OFFSET_FILE"
 }
 
 get_offset() {
@@ -299,7 +335,7 @@ apply_ports() {
     OFFSET=$(get_offset) || return $?
     lp_info "Using port offset: $OFFSET (Branch: $BRANCH)"
 
-    if [[ "$OFFSET" -eq 0 && "$BRANCH" != "master" ]]; then
+    if ! is_plain_integer "$OFFSET"; then
         lp_error "Could not determine a valid port offset."
         return 1
     fi
@@ -313,18 +349,20 @@ apply_ports() {
     configure_arquillian_dataguard || return $?
     configure_glowroot || return $?
     configure_jpda || return $?
-    [[ "$OFFSET" -eq 0 ]] || configure_worktree_tests || return $?
+    [[ "$BRANCH" == "master" ]] || configure_worktree_tests || return $?
 
     lp_success "Ports configured with offset $OFFSET."
 }
 
 main() {
     parse_arguments "$@" || return $?
+    validate_requested_offset || return $?
     lp_branch_vars "$BRANCH" || return $?
     lp_validate_worktree || return $?
     lp_load_bundle_dir || return $?
 
     OFFSET_FILE="$BUNDLE_DIR/.worktree-port-offset"
+    save_requested_offset || return $?
     apply_ports || return $?
 }
 
