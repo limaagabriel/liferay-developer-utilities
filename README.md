@@ -45,7 +45,7 @@ lp config init
 ### Development Sessions
 Orchestrate your workflow with `tmux`. These commands are the primary way to develop on Liferay Portal.
 ```bash
-lp session start my-feature  # Start tmux with bundle, git, and workspace shell
+lp session start my-feature  # Start tmux with workspace shell, bundle, and git
 lp session enter my-feature  # Re-attach to an existing session
 lp session exit (or detach)    # Detach from the session
 lp session stop my-feature   # Kill the session and stop the portal

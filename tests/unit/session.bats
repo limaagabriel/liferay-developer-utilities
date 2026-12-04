@@ -305,3 +305,28 @@ write_started_catalina_log() {
     [ "$status" -eq 0 ]
     [ "$output" = "🚀 :8082  " ]
 }
+
+@test "start creates workspace first, then bundle and git, and selects workspace" {
+    mkdir -p "$HOME/dev/projects/liferay-portal-feat"
+    stub_tmux_version "tmux 3.7c"
+    lp_stub mktemp 'echo "$HOME/tmpfile"'
+
+    run bash -c "'$_LP_SCRIPTS_DIR/commands/session/start.sh' feat < /dev/null"
+
+    local order
+    order=$(grep -oE "^tmux (new-session|new-window).* -n \"?[a-z]+" "$CALLS_LOG" | grep -oE "[a-z]+$" | paste -sd, -)
+    [ "$order" = "workspace,bundle,git" ]
+    grep -q "^tmux select-window -t .*:workspace" "$CALLS_LOG"
+}
+
+@test "enter selects the workspace window before attaching" {
+    lp_stub tmux 0
+
+    run "$_LP_SCRIPTS_DIR/commands/session/enter.sh" feat
+
+    local select_line attach_line
+    select_line=$(grep -n "^tmux select-window .*:workspace" "$CALLS_LOG" | cut -d: -f1)
+    attach_line=$(grep -n "^tmux attach-session" "$CALLS_LOG" | cut -d: -f1)
+    [ -n "$select_line" ]
+    [ "$select_line" -lt "$attach_line" ]
+}

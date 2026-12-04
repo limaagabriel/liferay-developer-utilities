@@ -24,14 +24,14 @@ _lp_status_emoji() {
 }
 
 # _lp_bundle_pane_processes <session_name> — print the command lines running
-# in the session's 'bundle' window (falls back to window index 1).
+# in the session's 'bundle' window (falls back to window index 2).
 _lp_bundle_pane_processes() {
     local session="$1"
     local bundle_pane_tty
 
     bundle_pane_tty=$(tmux list-panes -t "$session:bundle" -F "#{pane_tty}" 2>/dev/null | head -n 1)
     if [[ -z "$bundle_pane_tty" ]]; then
-        bundle_pane_tty=$(tmux list-panes -t "$session:1" -F "#{pane_tty}" 2>/dev/null | head -n 1)
+        bundle_pane_tty=$(tmux list-panes -t "$session:2" -F "#{pane_tty}" 2>/dev/null | head -n 1)
     fi
 
     [[ -n "$bundle_pane_tty" ]] || return 1

@@ -139,7 +139,7 @@ echo "    Ctrl+b c       Create a new window (parallel terminal session)";
 echo "    Ctrl+b &       Kill the current window";
 echo "    Ctrl+b n       Next window";
 echo "    Ctrl+b p       Previous window";
-echo "    Ctrl+b 1-3     Go to specific window (e.g., Ctrl+b 3 for workspace)";
+echo "    Ctrl+b 1-3     Go to specific window (e.g., Ctrl+b 1 for workspace)";
 echo "    Ctrl+b d       Detach from session (keep it running in background)";
 echo "";
 echo "  Scrolling:";
@@ -162,14 +162,10 @@ setup_tmux_session() {
     USER_SHELL="${SHELL:-bash}"
     lp_step "$CURRENT_STEP" "$TOTAL_STEPS" "Starting new session '$SESSION_NAME' at $WORKTREE_DIR"
 
-    local bundle_cmd
-    bundle_cmd=$(get_bundle_command)
-    local tmp_bundle
-    tmp_bundle=$(mktemp)
-    echo "$bundle_cmd" > "$tmp_bundle"
-    echo "rm -f \"$tmp_bundle\"" >> "$tmp_bundle"
+    local tmp_workspace
+    tmp_workspace=$(write_workspace_script)
 
-    tmux new-session -d -s "$SESSION_NAME" -e "LP_SESSION_NAME=$SESSION_NAME" -e "LP_BRANCH=$BRANCH" -e "LP_WORKTREE_DIR=$WORKTREE_DIR" -e "LP_BUNDLE_DIR=$BUNDLE_DIR" -n "bundle" -c "$WORKTREE_DIR" "$USER_SHELL -ic \"source $tmp_bundle; exec $USER_SHELL\"" || return $?
+    tmux new-session -d -s "$SESSION_NAME" -e "LP_SESSION_NAME=$SESSION_NAME" -e "LP_BRANCH=$BRANCH" -e "LP_WORKTREE_DIR=$WORKTREE_DIR" -e "LP_BUNDLE_DIR=$BUNDLE_DIR" -n "workspace" -c "$WORKTREE_DIR" "$USER_SHELL -ic \"source $tmp_workspace; exec $USER_SHELL\"" || return $?
 
     # Set base-index to 1 and move the first window from 0 to 1
     tmux set-option -t "$SESSION_NAME" base-index 1 || return $?
@@ -194,28 +190,35 @@ setup_tmux_session() {
     ((CURRENT_STEP++))
 }
 
-add_standard_windows() {
-    lp_step "$CURRENT_STEP" "$TOTAL_STEPS" "Adding standard windows (git, workspace)"
-
-    # Initialize git window (index 2)
-    local git_cmd
-    git_cmd=$(get_git_command)
-    local tmp_git
-    tmp_git=$(mktemp)
-    echo "$git_cmd" > "$tmp_git"
-    echo "rm -f \"$tmp_git\"" >> "$tmp_git"
-    tmux new-window -t "$SESSION_NAME" -n "git" -c "$WORKTREE_DIR" "$USER_SHELL -ic \"source $tmp_git; exec $USER_SHELL\"" || return $?
-
-    # Create and initialize workspace window (index 3)
-    local workspace_preamble
-    workspace_preamble=$(get_workspace_preamble)
+write_workspace_script() {
     local tmp_workspace
     tmp_workspace=$(mktemp)
     echo "clear" > "$tmp_workspace"
-    echo "$workspace_preamble" >> "$tmp_workspace"
+    get_workspace_preamble >> "$tmp_workspace"
     echo "rm -f \"$tmp_workspace\"" >> "$tmp_workspace"
-    tmux new-window -t "$SESSION_NAME" -n "workspace" -c "$WORKTREE_DIR" "$USER_SHELL -ic \"source $tmp_workspace; exec $USER_SHELL\"" || return $?
+    echo "$tmp_workspace"
+}
 
+add_bundle_window() {
+    local tmp_bundle
+    tmp_bundle=$(mktemp)
+    get_bundle_command > "$tmp_bundle"
+    echo "rm -f \"$tmp_bundle\"" >> "$tmp_bundle"
+    tmux new-window -t "$SESSION_NAME" -n "bundle" -c "$WORKTREE_DIR" "$USER_SHELL -ic \"source $tmp_bundle; exec $USER_SHELL\""
+}
+
+add_git_window() {
+    local tmp_git
+    tmp_git=$(mktemp)
+    get_git_command > "$tmp_git"
+    echo "rm -f \"$tmp_git\"" >> "$tmp_git"
+    tmux new-window -t "$SESSION_NAME" -n "git" -c "$WORKTREE_DIR" "$USER_SHELL -ic \"source $tmp_git; exec $USER_SHELL\""
+}
+
+add_standard_windows() {
+    lp_step "$CURRENT_STEP" "$TOTAL_STEPS" "Adding standard windows (bundle, git)"
+    add_bundle_window || return $?
+    add_git_window || return $?
     ((CURRENT_STEP++))
 }
 

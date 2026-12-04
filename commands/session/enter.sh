@@ -34,6 +34,7 @@ validate_session() {
 enter_session() {
     lp_info "Entering session '$SESSION_NAME'..."
     _lp_set_tmux_titles "$SESSION_NAME" || return $?
+    tmux select-window -t "$SESSION_NAME:workspace" 2>/dev/null
     tmux attach-session -t "$SESSION_NAME"
 }
 
