@@ -37,6 +37,7 @@ port_for() {
 }
 
 _LP_MAX_PORT_OFFSET=99
+_LP_PORT_OFFSET_STEP=10
 
 offset_ports() {
     local offset=$1
@@ -83,15 +84,15 @@ offset_overlaps_claimed() {
 }
 
 find_free_offset() {
-    local offset=1
+    local offset=$_LP_PORT_OFFSET_STEP
     while [[ "$offset" -le "$_LP_MAX_PORT_OFFSET" ]]; do
         if ! ports_in_use "$offset" && ! offset_overlaps_claimed "$offset"; then
             echo "$offset"
             return 0
         fi
-        offset=$((offset + 1))
+        offset=$((offset + _LP_PORT_OFFSET_STEP))
     done
-    lp_error "No free port offset between 1 and $_LP_MAX_PORT_OFFSET."
+    lp_error "No free port offset (steps of $_LP_PORT_OFFSET_STEP, up to $_LP_MAX_PORT_OFFSET)."
     return 1
 }
 

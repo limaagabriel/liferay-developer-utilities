@@ -281,28 +281,61 @@ _lp_fresh_port_fixture() {
 
 @test "ports.sh skips an offset whose ajp port is busy" {
     _lp_fresh_port_fixture
-    lp_stub nc '[[ "${@: -1}" == 8010 ]] && exit 0; exit 1'
+    lp_stub nc '[[ "${@: -1}" == 8019 ]] && exit 0; exit 1'
 
     run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" feature
 
     [ "$status" -eq 0 ]
-    [ "$(cat "$HOME/dev/bundles/feature/.worktree-port-offset")" = "2" ]
+    [ "$(cat "$HOME/dev/bundles/feature/.worktree-port-offset")" = "20" ]
+}
+
+@test "ports.sh picks offset 10 first when nothing is claimed or busy" {
+    _lp_fresh_port_fixture
+    lp_stub nc 1
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" feature
+
+    [ "$status" -eq 0 ]
+    [ "$(cat "$HOME/dev/bundles/feature/.worktree-port-offset")" = "10" ]
 }
 
 @test "ports.sh picks an offset sharing no port with master or other claimed offsets" {
     _lp_fresh_port_fixture
-    _lp_claim_offsets 1 2 3 4
+    _lp_claim_offsets 10 20 30 40
 
     run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" feature
 
     [ "$status" -eq 0 ]
     local chosen taken
     chosen=$(cat "$HOME/dev/bundles/feature/.worktree-port-offset")
-    [ "$chosen" -ne 5 ]
-    taken=" $(for offset in 0 1 2 3 4; do _lp_ports_at "$offset"; done | tr '\n' ' ') "
+    [ $((chosen % 10)) -eq 0 ]
+    [ "$chosen" -gt 40 ]
+    taken=" $(for offset in 0 10 20 30 40; do _lp_ports_at "$offset"; done | tr '\n' ' ') "
     for port in $(_lp_ports_at "$chosen"); do
         [[ "$taken" != *" $port "* ]]
     done
+}
+
+@test "ports.sh skips offset 80 because its jpda port is master's http port" {
+    _lp_fresh_port_fixture
+    lp_stub nc 'case "${@: -1}" in 8019|8029|8039|8049|8059|8069|8079) exit 0 ;; esac; exit 1'
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" feature
+
+    [ "$status" -eq 0 ]
+    [ "$(cat "$HOME/dev/bundles/feature/.worktree-port-offset")" = "90" ]
+}
+
+@test "ports.sh fails when every step-10 offset is busy or clashing" {
+    _lp_fresh_port_fixture
+    _lp_claim_offsets 10 20 30 40 50 60 70
+    lp_stub nc 1
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" feature
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"No free port offset"* ]]
+    [ ! -e "$HOME/dev/bundles/feature/.worktree-port-offset" ]
 }
 
 @test "ports.sh reuses an existing offset file unchanged" {
