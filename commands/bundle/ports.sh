@@ -6,6 +6,7 @@ source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
 parse_arguments() {
     BRANCH=""
     REQUESTED_OFFSET=""
+    REASSIGN=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --help|-h) shift ;;
@@ -18,6 +19,7 @@ parse_arguments() {
                 REQUESTED_OFFSET="$2"
                 shift 2
                 ;;
+            --reassign|-r) REASSIGN=1; shift ;;
             -*)
                 lp_error "Unknown option: $1"
                 return 1 2>/dev/null || exit 1
@@ -118,6 +120,17 @@ validate_requested_offset() {
     return 1
 }
 
+validate_reassign() {
+    [[ -n "$REASSIGN" ]] || return 0
+    if [[ "$BRANCH" == "master" ]]; then
+        lp_error "master always uses port offset 0; --reassign is not allowed."
+        return 1
+    fi
+    [[ -z "$REQUESTED_OFFSET" ]] && return 0
+    lp_error "--reassign and --port-offset cannot be used together."
+    return 1
+}
+
 save_requested_offset() {
     [[ -n "$REQUESTED_OFFSET" ]] || return 0
     echo "$REQUESTED_OFFSET" > "$OFFSET_FILE"
@@ -129,7 +142,7 @@ get_offset() {
         return 0
     fi
 
-    if [[ -f "$OFFSET_FILE" ]]; then
+    if [[ -f "$OFFSET_FILE" && -z "$REASSIGN" ]]; then
         cat "$OFFSET_FILE"
         return $?
     fi
@@ -358,6 +371,7 @@ apply_ports() {
 main() {
     parse_arguments "$@" || return $?
     validate_requested_offset || return $?
+    validate_reassign || return $?
     lp_branch_vars "$BRANCH" || return $?
     lp_validate_worktree || return $?
     lp_load_bundle_dir || return $?

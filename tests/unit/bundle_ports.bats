@@ -582,3 +582,47 @@ _lp_feature_worktree() {
     [ "$status" -ne 0 ]
     [[ "$output" == *"Could not determine a valid port offset"* ]]
 }
+
+@test "ports.sh -r replaces the saved offset with the lowest free one and reconfigures ports" {
+    _lp_make_port_fixture feature 3
+    local bundle_dir="$HOME/dev/bundles/feature"
+    _lp_claim_offsets 10
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" -r feature
+
+    [ "$status" -eq 0 ]
+    [ "$(cat "$bundle_dir/.worktree-port-offset")" = "20" ]
+    grep -q 'port="8100" protocol="HTTP/1.1"' "$bundle_dir/tomcat-x/conf/server.xml"
+}
+
+@test "ports.sh --reassign keeps the saved offset when no offset is free" {
+    _lp_make_port_fixture feature 3
+    lp_stub nc 0
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" --reassign feature
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"No free port offset"* ]]
+    [ "$(cat "$HOME/dev/bundles/feature/.worktree-port-offset")" = "3" ]
+}
+
+@test "ports.sh -r with -p fails and keeps the saved offset" {
+    _lp_make_port_fixture feature 3
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" -r -p 7 feature
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"cannot be used together"* ]]
+    [ "$(cat "$HOME/dev/bundles/feature/.worktree-port-offset")" = "3" ]
+}
+
+@test "ports.sh -r fails for master" {
+    local master_dir="$HOME/dev/projects/liferay-portal"
+    _lp_write_worktree_properties "$master_dir" "$HOME/dev/bundles/master"
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" -r master
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"--reassign is not allowed"* ]]
+    [ ! -e "$HOME/dev/bundles/master/.worktree-port-offset" ]
+}

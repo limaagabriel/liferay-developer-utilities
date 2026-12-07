@@ -224,7 +224,7 @@ _lp_cmd_usage() {
         bundle/rebase)    echo "lp bundle rebase [<branch>] --from-base <name> [-y]" ;;
         bundle/db)        echo "lp bundle db [mysql|hypersonic|postgresql] [branch]" ;;
         bundle/properties) echo "lp bundle properties [options] [branch]" ;;
-        bundle/ports)     echo "lp bundle ports [-p <offset>] [branch]" ;;
+        bundle/ports)     echo "lp bundle ports [-p <offset> | -r] [branch]" ;;
         bundle/start)     echo "lp bundle start [-v] [branch]" ;;
         bundle/kill)      echo "lp bundle kill [-y|--yes] [-v] [branch]" ;;
         bundle/reset)     echo "lp bundle reset [-y|--yes] [-v] [branch]" ;;
@@ -459,6 +459,7 @@ _lp_cmd_opts() {
             ;;
         bundle/ports)
             echo "  -p, --port-offset <N>  Use this port offset (0-99) and save it for the bundle"
+            echo "  -r, --reassign         Drop the saved offset and pick the lowest free one"
             echo "  -v, --verbose          Show full output"
             echo "  -h, --help             Show this help"
             ;;
@@ -783,6 +784,7 @@ _lp_cmd_examples() {
             echo "  lp bundle ports"
             echo "  lp bundle ports main"
             echo "  lp bundle ports -p 7 feature-xyz"
+            echo "  lp bundle ports -r feature-xyz"
             ;;
         mysql/reset)
             echo "  lp mysql reset"
