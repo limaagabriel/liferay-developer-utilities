@@ -44,7 +44,7 @@ validate_bundle() {
 get_total_steps() {
     local total=1 # bundle root caches is always cleaned
     local tomcat_dir
-    tomcat_dir=$(find "$BUNDLE_DIR" -maxdepth 1 -type d -name "tomcat-*" 2>/dev/null | head -n 1)
+    tomcat_dir=$(lp_bundle_tomcat_dir)
     [[ -n "$tomcat_dir" ]] && ((total++))
     [[ -d "$BUNDLE_DIR/data" ]] && ((total++))
     echo "$total"
@@ -52,7 +52,7 @@ get_total_steps() {
 
 clean_tomcat_caches() {
     local tomcat_dir
-    tomcat_dir=$(find "$BUNDLE_DIR" -maxdepth 1 -type d -name "tomcat-*" 2>/dev/null | head -n 1)
+    tomcat_dir=$(lp_bundle_tomcat_dir)
 
     if [[ -n "$tomcat_dir" ]]; then
         lp_step "$CURRENT_STEP" "$TOTAL_STEPS" "Cleaning Tomcat caches ($tomcat_dir)"

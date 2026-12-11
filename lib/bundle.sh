@@ -93,6 +93,69 @@ lp_set_property() {
     printf '%s=%s\n' "$key" "$value" >> "$file"
 }
 
+# lp_get_property <file> <key> — echo the value of the first "key=value" line; empty when absent.
+lp_get_property() {
+    local file="$1"
+    local key="$2"
+    local pattern
+    pattern=$(_lp_regex_escape "$key")
+
+    [[ -f "$file" ]] || return 1
+    grep "^[[:space:]]*${pattern}=" "$file" 2>/dev/null | head -n 1 | cut -d'=' -f2-
+}
+
+# lp_bundle_tomcat_dir [bundle_dir] — echo the first tomcat-* dir of the bundle (default $BUNDLE_DIR).
+lp_bundle_tomcat_dir() {
+    local bundle_dir="${1:-$BUNDLE_DIR}"
+    find "$bundle_dir" -maxdepth 1 -type d -name "tomcat-*" 2>/dev/null | head -n 1
+}
+
+# lp_server_xml_element <kind> — echo the server.xml element holding the port of a kind.
+lp_server_xml_element() {
+    case "$1" in
+        shutdown)            echo "Server" ;;
+        http|ajp|https)      echo "Connector" ;;
+        *)                   return 1 ;;
+    esac
+}
+
+# lp_server_xml_marker <kind> — echo the sed regex that picks the element of a kind; empty for Server.
+lp_server_xml_marker() {
+    case "$1" in
+        shutdown) echo "" ;;
+        http)     echo 'protocol="HTTP/1\.1"' ;;
+        ajp)      echo 'protocol="AJP/1\.3"' ;;
+        https)    echo '\(SSLEnabled="true"\|Http11NioProtocol\)' ;;
+        *)        return 1 ;;
+    esac
+}
+
+_lp_server_xml_element_tags() {
+    local server_xml="$1"
+    local element="$2"
+    tr '\n' ' ' < "$server_xml" | grep -o "<${element}[[:space:]][^>]*>"
+}
+
+# lp_bundle_server_xml_port <kind> [bundle_dir] — echo the port server.xml holds for a kind
+# (shutdown|http|ajp|https). Prints nothing and returns 1 when absent or not a plain number.
+lp_bundle_server_xml_port() {
+    local kind="$1"
+    local bundle_dir="${2:-$BUNDLE_DIR}"
+    local element marker tomcat_dir port
+    element=$(lp_server_xml_element "$kind") || return 1
+    marker=$(lp_server_xml_marker "$kind") || return 1
+    tomcat_dir=$(lp_bundle_tomcat_dir "$bundle_dir")
+    [[ -n "$tomcat_dir" && -f "$tomcat_dir/conf/server.xml" ]] || return 1
+
+    port=$(_lp_server_xml_element_tags "$tomcat_dir/conf/server.xml" "$element" \
+        | grep -e "$marker" | head -n 1 \
+        | sed -n 's#.*[[:space:]]port="\([^"]*\)".*#\1#p')
+    case "$port" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    echo "$port"
+}
+
 _lp_bundle_probe_clone_mode() {
     if [[ -f "$_LP_BUNDLE_CLONE_MODE_FILE" ]]; then
         cat "$_LP_BUNDLE_CLONE_MODE_FILE"

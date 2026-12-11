@@ -19,8 +19,10 @@ resolve_branch() {
 # portal is ready, so the port alone is not enough: wait for "Server startup".
 tomcat_started() {
     local bundle_dir="$1"
-    local last_event
-    last_event=$(ls -t "$bundle_dir"/tomcat-*/logs/catalina.*.log 2>/dev/null |
+    local last_event tomcat_dir
+    tomcat_dir=$(lp_bundle_tomcat_dir "$bundle_dir")
+    [[ -n "$tomcat_dir" ]] || return 1
+    last_event=$(ls -t "$tomcat_dir"/logs/catalina.*.log 2>/dev/null |
         while IFS= read -r log; do
             grep -oE "Server (initialization|startup) in" "$log" | tail -n 1
         done | head -n 1)

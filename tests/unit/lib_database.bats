@@ -154,3 +154,45 @@ EOF
     [ "$status" -eq 0 ]
     [[ "$output" == *"Current database: Hypersonic"* ]]
 }
+
+@test "lp_get_property reads the driver class from portal-ext.properties" {
+    cat > "$PROPERTIES_FILE" <<EOF
+# jdbc.default.driverClassName=old
+jdbc.default.driverClassName=org.postgresql.Driver
+EOF
+    run lp_get_property "$PROPERTIES_FILE" "jdbc.default.driverClassName"
+    [ "$status" -eq 0 ]
+    [ "$output" = "org.postgresql.Driver" ]
+}
+
+@test "lp_database_jdbc_url_parts splits a mysql url" {
+    run lp_database_jdbc_url_parts "jdbc:mysql://localhost:3307/feature_xyz"
+    [ "$status" -eq 0 ]
+    [ "${lines[0]}" = "localhost" ]
+    [ "${lines[1]}" = "3307" ]
+    [ "${lines[2]}" = "feature_xyz" ]
+}
+
+@test "lp_database_jdbc_url_parts splits a postgresql url" {
+    run lp_database_jdbc_url_parts "jdbc:postgresql://db.local:5433/feature_xyz"
+    [ "${lines[0]}" = "db.local" ]
+    [ "${lines[1]}" = "5433" ]
+    [ "${lines[2]}" = "feature_xyz" ]
+}
+
+@test "lp_database_jdbc_url_parts leaves the port line empty when the url has none" {
+    run lp_database_jdbc_url_parts "jdbc:mysql://localhost/feature_xyz"
+    [ "$output" = $'localhost\n\nfeature_xyz' ]
+}
+
+@test "lp_database_jdbc_url_parts drops the query string from the name" {
+    run lp_database_jdbc_url_parts "jdbc:mysql://localhost:3307/feature_xyz?useUnicode=true&a=b"
+    [ "${lines[2]}" = "feature_xyz" ]
+}
+
+@test "lp_database_jdbc_url_parts leaves the name empty when the url has no path" {
+    run lp_database_jdbc_url_parts "jdbc:mysql://localhost:3307"
+    [ "${lines[0]}" = "localhost" ]
+    [ "${lines[1]}" = "3307" ]
+    [ -z "${lines[2]}" ]
+}

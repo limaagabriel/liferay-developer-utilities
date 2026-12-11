@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
 
 _lp_database_backend_from_file() {
     local properties_file="$1"
@@ -8,8 +9,7 @@ _lp_database_backend_from_file() {
     }
 
     local driver
-    driver=$(grep "^jdbc.default.driverClassName" "$properties_file" 2>/dev/null \
-        | head -n1 | cut -d'=' -f2-)
+    driver=$(lp_get_property "$properties_file" "jdbc.default.driverClassName")
     case "$driver" in
         com.mysql.cj.jdbc.Driver) echo "mysql" ;;
         org.postgresql.Driver)     echo "postgresql" ;;
@@ -90,6 +90,26 @@ lp_database_log_backend() {
     lp_database_status_line "$BUNDLE_DIR/portal-ext.properties"
 }
 
+# lp_database_jdbc_url_parts <url> — echo host, port and database name, one per line
+# (always three lines; a missing part is an empty line).
+lp_database_jdbc_url_parts() {
+    local rest="${1#jdbc:*://}"
+    local authority="${rest%%/*}"
+    local url_path=""
+    local port=""
+    [[ "$rest" == */* ]] && url_path="${rest#*/}"
+    [[ "$authority" == *:* ]] && port="${authority#*:}"
+    printf '%s\n%s\n%s\n' "${authority%%:*}" "$port" "${url_path%%[?]*}"
+}
+
+_lp_database_schema_name() {
+    local properties_file="$1"
+    local url
+    url=$(lp_get_property "$properties_file" "jdbc.default.url")
+    [[ -n "$url" ]] || return 0
+    lp_database_jdbc_url_parts "$url" | sed -n 3p
+}
+
 lp_database_status_line() {
     local properties_file="$1"
     local backend
@@ -98,8 +118,7 @@ lp_database_status_line() {
     case "$backend" in
         mysql)
             local db_name
-            db_name=$(grep "^jdbc.default.url" "$properties_file" \
-                | sed "s|.*localhost:3307/||;s|?.*||")
+            db_name=$(_lp_database_schema_name "$properties_file")
             if [[ -n "$db_name" ]]; then
                 lp_info "Current database: MySQL ($db_name)"
             else
@@ -108,8 +127,7 @@ lp_database_status_line() {
             ;;
         postgresql)
             local db_name
-            db_name=$(grep "^jdbc.default.url" "$properties_file" \
-                | sed "s|.*localhost:5433/||;s|?.*||")
+            db_name=$(_lp_database_schema_name "$properties_file")
             if [[ -n "$db_name" ]]; then
                 lp_info "Current database: PostgreSQL ($db_name)"
             else

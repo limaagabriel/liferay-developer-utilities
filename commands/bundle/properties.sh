@@ -53,15 +53,16 @@ if [[ ! -f "$_LP_SCRIPTS_DIR/assets/portal-ext.properties" ]]; then
 fi
 
 set_web_xml_session_timeout() {
-    local web_xml
-    while IFS= read -r web_xml; do
-        [[ -f "$web_xml" ]] || continue
-        if grep -q "<session-timeout>" "$web_xml"; then
-            sed -i 's|<session-timeout>[0-9]*</session-timeout>|<session-timeout>480</session-timeout>|' "$web_xml" || return $?
-        else
-            sed -i 's|<session-config>|<session-config>\n\t\t<session-timeout>480</session-timeout>|' "$web_xml" || return $?
-        fi
-    done < <(find "$BUNDLE_DIR" -maxdepth 6 -path '*/tomcat-*/webapps/ROOT/WEB-INF/web.xml' 2>/dev/null)
+    local tomcat_dir web_xml
+    tomcat_dir=$(lp_bundle_tomcat_dir)
+    web_xml="$tomcat_dir/webapps/ROOT/WEB-INF/web.xml"
+    [[ -n "$tomcat_dir" && -f "$web_xml" ]] || return 0
+
+    if grep -q "<session-timeout>" "$web_xml"; then
+        sed -i 's|<session-timeout>[0-9]*</session-timeout>|<session-timeout>480</session-timeout>|' "$web_xml"
+    else
+        sed -i 's|<session-config>|<session-config>\n\t\t<session-timeout>480</session-timeout>|' "$web_xml"
+    fi
 }
 
 TOTAL_STEPS=3

@@ -155,8 +155,11 @@ get_offset() {
 
 # sed -z reads the whole file as one record, so [^>]* spans the newlines inside one element.
 connector_port_script() {
-    local marker="$1" port="$2"
-    local element_start='<Connector[[:space:]]'
+    local kind="$1" port="$2"
+    local element marker
+    element=$(lp_server_xml_element "$kind") || return $?
+    marker=$(lp_server_xml_marker "$kind") || return $?
+    local element_start='<'"$element"'[[:space:]]'
     local new_port='port="'"$port"'"'
     local marker_before_port='s#\('"$element_start"'[^>]*'"$marker"'[^>]*[[:space:]]\)port="[0-9]*"#\1'"$new_port"'#g'
     local port_before_marker='s#\('"$element_start"'\([^>]*[[:space:]]\)\{0,1\}\)port="[0-9]*"\([^>]*'"$marker"'\)#\1'"$new_port"'\3#g'
@@ -166,16 +169,18 @@ connector_port_script() {
 
 tomcat_ports_script() {
     local shutdown_port="$1" http_port="$2" ajp_port="$3" https_port="$4"
-    echo 's#\(<Server[[:space:]]\([^>]*[[:space:]]\)\{0,1\}\)port="[0-9]*"#\1port="'"$shutdown_port"'"#g'
-    connector_port_script 'protocol="HTTP/1\.1"' "$http_port"
-    connector_port_script 'protocol="AJP/1\.3"' "$ajp_port"
-    connector_port_script '\(SSLEnabled="true"\|Http11NioProtocol\)' "$https_port"
+    local server_element
+    server_element=$(lp_server_xml_element shutdown)
+    echo 's#\(<'"$server_element"'[[:space:]]\([^>]*[[:space:]]\)\{0,1\}\)port="[0-9]*"#\1port="'"$shutdown_port"'"#g'
+    connector_port_script http "$http_port" || return $?
+    connector_port_script ajp "$ajp_port" || return $?
+    connector_port_script https "$https_port" || return $?
     echo 's#redirectPort="[0-9]*"#redirectPort="'"$https_port"'"#g'
 }
 
 configure_tomcat() {
     local tomcat_dir
-    tomcat_dir=$(find "$BUNDLE_DIR" -maxdepth 1 -type d -name "tomcat-*" | head -n 1)
+    tomcat_dir=$(lp_bundle_tomcat_dir)
     [[ -n "$tomcat_dir" && -f "$tomcat_dir/conf/server.xml" ]] || return 0
 
     local shutdown_port http_port ajp_port https_port script
@@ -250,7 +255,7 @@ configure_arquillian_dataguard() {
 
 configure_jpda() {
     local tomcat_dir
-    tomcat_dir=$(find "$BUNDLE_DIR" -maxdepth 1 -type d -name "tomcat-*" | head -n 1)
+    tomcat_dir=$(lp_bundle_tomcat_dir)
     [[ -n "$tomcat_dir" ]] || return 0
 
     local setenv="$tomcat_dir/bin/setenv.sh"

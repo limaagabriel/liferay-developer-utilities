@@ -63,3 +63,131 @@ teardown() {
     [ "$status" -ne 0 ]
     ! grep -q "ant deploy" "$CALLS_LOG"
 }
+
+setup_server_xml() {
+    mkdir -p "$BUNDLE_DIR/tomcat-9.0.1/conf"
+    cat > "$BUNDLE_DIR/tomcat-9.0.1/conf/server.xml" <<'XML'
+<Server port="8005" shutdown="SHUTDOWN">
+    <Service name="Catalina">
+        <Connector port="8080"
+                   protocol="HTTP/1.1"
+                   connectionTimeout="20000"
+                   redirectPort="8443" />
+        <Connector
+            protocol="AJP/1.3"
+            port="8009" />
+        <Connector SSLEnabled="true"
+            port="${https.port}"
+            scheme="https" />
+    </Service>
+</Server>
+XML
+}
+
+@test "lp_bundle_tomcat_dir echoes the tomcat dir of the bundle and nothing when absent" {
+    source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
+    BUNDLE_DIR="$HOME/bundle"
+    mkdir -p "$BUNDLE_DIR/data"
+
+    run lp_bundle_tomcat_dir
+    [ -z "$output" ]
+
+    mkdir -p "$BUNDLE_DIR/tomcat-9.0.1"
+    run lp_bundle_tomcat_dir
+    [ "$output" = "$BUNDLE_DIR/tomcat-9.0.1" ]
+}
+
+@test "lp_bundle_tomcat_dir accepts an explicit bundle dir" {
+    source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
+    mkdir -p "$HOME/other/tomcat-10"
+
+    run lp_bundle_tomcat_dir "$HOME/other"
+
+    [ "$output" = "$HOME/other/tomcat-10" ]
+}
+
+@test "lp_bundle_server_xml_port reads each kind, including attributes on separate lines" {
+    source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
+    BUNDLE_DIR="$HOME/bundle"
+    setup_server_xml
+
+    run lp_bundle_server_xml_port shutdown
+    [ "$status" -eq 0 ]
+    [ "$output" = "8005" ]
+
+    run lp_bundle_server_xml_port http
+    [ "$output" = "8080" ]
+
+    run lp_bundle_server_xml_port ajp
+    [ "$output" = "8009" ]
+}
+
+@test "lp_bundle_server_xml_port reads the https port when redirectPort comes before port" {
+    source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
+    BUNDLE_DIR="$HOME/bundle"
+    mkdir -p "$BUNDLE_DIR/tomcat-9.0.1/conf"
+    cat > "$BUNDLE_DIR/tomcat-9.0.1/conf/server.xml" <<'XML'
+<Server port="8005">
+    <Connector redirectPort="8443" port="8080" protocol="HTTP/1.1" />
+    <Connector
+        redirectPort="8443"
+        protocol="org.apache.coyote.http11.Http11NioProtocol"
+        port="8444"
+        SSLEnabled="true" />
+</Server>
+XML
+
+    run lp_bundle_server_xml_port https
+    [ "$status" -eq 0 ]
+    [ "$output" = "8444" ]
+
+    run lp_bundle_server_xml_port http
+    [ "$output" = "8080" ]
+}
+
+@test "lp_bundle_server_xml_port prints nothing and fails for a placeholder value" {
+    source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
+    BUNDLE_DIR="$HOME/bundle"
+    setup_server_xml
+
+    run lp_bundle_server_xml_port https
+
+    [ "$status" -ne 0 ]
+    [ -z "$output" ]
+}
+
+@test "lp_bundle_server_xml_port fails for an unknown kind or a missing server.xml" {
+    source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
+    BUNDLE_DIR="$HOME/bundle"
+    mkdir -p "$BUNDLE_DIR"
+
+    run lp_bundle_server_xml_port http
+    [ "$status" -ne 0 ]
+
+    setup_server_xml
+    run lp_bundle_server_xml_port osgi
+    [ "$status" -ne 0 ]
+    [ -z "$output" ]
+}
+
+@test "lp_get_property echoes the value of the first matching key" {
+    source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
+    printf 'a.b=1\nc=x=y\n' > "$HOME/p.properties"
+
+    run lp_get_property "$HOME/p.properties" "c"
+    [ "$output" = "x=y" ]
+
+    run lp_get_property "$HOME/p.properties" "a.b"
+    [ "$output" = "1" ]
+}
+
+@test "lp_get_property prints nothing for an absent key and fails for a missing file" {
+    source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
+    printf 'a=1\n' > "$HOME/p.properties"
+
+    run lp_get_property "$HOME/p.properties" "b"
+    [ -z "$output" ]
+
+    run lp_get_property "$HOME/none.properties" "a"
+    [ "$status" -ne 0 ]
+}
