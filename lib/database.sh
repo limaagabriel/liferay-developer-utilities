@@ -91,10 +91,11 @@ lp_database_log_backend() {
 }
 
 # lp_database_jdbc_url_parts <url> — echo host, port and database name, one per line
-# (always three lines; a missing part is an empty line).
+# (always three lines; a missing part is an empty line). Userinfo (user:password@) is dropped.
 lp_database_jdbc_url_parts() {
     local rest="${1#jdbc:*://}"
     local authority="${rest%%/*}"
+    authority="${authority##*@}"
     local url_path=""
     local port=""
     [[ "$rest" == */* ]] && url_path="${rest#*/}"

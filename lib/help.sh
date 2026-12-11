@@ -86,7 +86,7 @@ _lp_ns_cmds() {
     case "$1" in
         worktree) echo "add cd list path remove root" ;;
         reference) echo "get set reset" ;;
-        bundle)   echo "build refresh rebase db properties ports start kill reset cd remove info list env" ;;
+        bundle)   echo "build refresh rebase db properties ports start kill reset cd remove info list env status" ;;
         base)     echo "build list info refresh sync remove" ;;
         portal)   echo "buildLang cdm gw sf sample setup" ;;
         playwright) echo "test trace" ;;
@@ -145,6 +145,7 @@ _lp_cmd_desc() {
         bundle/info)      echo "Show provenance metadata for a worktree's bundle" ;;
         bundle/list)      echo "List all bundles with their offset and key ports" ;;
         bundle/env)       echo "Print export statements for the bundle's ports (eval-able)" ;;
+        bundle/status)    echo "Print a bundle's ports, database, built commit and staleness as KEY=value lines" ;;
         base/build)       echo "Snapshot a worktree bundle into a named base" ;;
         base/list)        echo "List all base bundles with size, age, commit, and source branch" ;;
         base/info)        echo "Show provenance metadata for a base" ;;
@@ -233,6 +234,7 @@ _lp_cmd_usage() {
         bundle/info)      echo "lp bundle info [<branch>]" ;;
         bundle/list)      echo "lp bundle list [--names]" ;;
         bundle/env)       echo "lp bundle env [<branch>]" ;;
+        bundle/status)    echo "lp bundle status [<branch>]" ;;
         base/build)       echo "lp base build [-b <branch>] [-y] <name>" ;;
         base/list)        echo "lp base list [--names]" ;;
         base/info)        echo "lp base info <name>" ;;
@@ -450,6 +452,10 @@ _lp_cmd_opts() {
         bundle/env)
             echo "  -h, --help      Show this help"
             echo "  Note: intended for use with 'eval', e.g. eval \"\$(lp bundle env)\""
+            ;;
+        bundle/status)
+            echo "  -h, --help      Show this help"
+            echo "  Note: read-only; prints KEY=value lines, never the database password"
             ;;
         bundle/properties)
             echo "  -d, --db <database>     Database type (hypersonic|mysql|postgresql)"
@@ -770,6 +776,10 @@ _lp_cmd_examples() {
         bundle/env)
             echo "  eval \"\$(lp bundle env)\""
             echo "  eval \"\$(lp bundle env LPD-12345)\""
+            ;;
+        bundle/status)
+            echo "  lp bundle status"
+            echo "  lp bundle status LPD-12345"
             ;;
         bundle/db)
             echo "  lp bundle db mysql"

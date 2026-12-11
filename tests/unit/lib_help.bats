@@ -72,6 +72,15 @@ setup() {
     [[ " $cmds " == *" refresh "* ]]
 }
 
+@test "_lp_ns_cmds bundle includes status and its help is registered" {
+    cmds=$(_lp_ns_cmds bundle)
+    [[ " $cmds " == *" status "* ]]
+    run lp_print_command_help "bundle" "status"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Usage: lp bundle status"* ]]
+    [[ "$output" == *"KEY=value"* ]]
+}
+
 @test "lp_print_command_help bundle build documents --no-refresh" {
     run lp_print_command_help "bundle" "build"
     [ "$status" -eq 0 ]

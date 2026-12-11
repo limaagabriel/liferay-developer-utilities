@@ -13,6 +13,7 @@ else
     _LP_SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 fi
 
+source "$_LP_SCRIPTS_DIR/lib/init.sh"
 source "$_LP_SCRIPTS_DIR/lib/help.sh"
 source "$_LP_SCRIPTS_DIR/lib/output.sh"
 source "$_LP_SCRIPTS_DIR/lib/reference.sh"
@@ -88,12 +89,10 @@ lp() {
     real_command=$(_lp_cmd_alias "$namespace" "$command")
 
     # WHY: output is meant for command substitution, so no banner/footer on stdout
-    case "$namespace/$real_command" in
-        worktree/path)
-            _LP_SCRIPTS_DIR="$_LP_SCRIPTS_DIR" "$_LP_SCRIPTS_DIR/commands/$namespace/$real_command.sh" "${@:3}"
-            return $?
-            ;;
-    esac
+    if _lp_is_query_cmd "$namespace/$real_command"; then
+        _LP_SCRIPTS_DIR="$_LP_SCRIPTS_DIR" "$_LP_SCRIPTS_DIR/commands/$namespace/$real_command.sh" "${@:3}"
+        return $?
+    fi
 
     # Print preamble banner
     echo ""
@@ -114,7 +113,7 @@ lp() {
     # or environment (e.g. session-scoped variables)
     local _lp_start_time=$(date +%s)
     case "$namespace/$real_command" in
-        worktree/cd|bundle/cd|reference/set|reference/reset|reference/get|worktree/root|portal/cdm|portal/gw|worktree/add|modules/changed|modules/deploy)
+        worktree/cd|bundle/cd|reference/set|reference/reset|reference/get|worktree/root|portal/cdm|portal/gw|worktree/add|modules/deploy)
             local _cd_args=("${@:3}")
             set -- "${_cd_args[@]}"
             source "$script"

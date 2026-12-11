@@ -196,3 +196,16 @@ EOF
     [ "${lines[1]}" = "3307" ]
     [ -z "${lines[2]}" ]
 }
+
+@test "lp_database_jdbc_url_parts drops userinfo so the password never appears" {
+    run lp_database_jdbc_url_parts "jdbc:mysql://user:p4ss@host.local:3306/db?useUnicode=true"
+    [ "${lines[0]}" = "host.local" ]
+    [ "${lines[1]}" = "3306" ]
+    [ "${lines[2]}" = "db" ]
+    [ -z "$(printf '%s' "$output" | grep -F p4ss || true)" ]
+}
+
+@test "lp_database_jdbc_url_parts drops userinfo whose password contains an at sign" {
+    run lp_database_jdbc_url_parts "jdbc:mysql://user:p@ss@host.local/db"
+    [ "$output" = $'host.local\n\ndb' ]
+}

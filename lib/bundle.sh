@@ -93,7 +93,8 @@ lp_set_property() {
     printf '%s=%s\n' "$key" "$value" >> "$file"
 }
 
-# lp_get_property <file> <key> — echo the value of the first "key=value" line; empty when absent.
+# lp_get_property <file> <key> — echo the value of the first "key=value" line (whitespace around "="
+# allowed); empty when absent.
 lp_get_property() {
     local file="$1"
     local key="$2"
@@ -101,7 +102,7 @@ lp_get_property() {
     pattern=$(_lp_regex_escape "$key")
 
     [[ -f "$file" ]] || return 1
-    grep "^[[:space:]]*${pattern}=" "$file" 2>/dev/null | head -n 1 | cut -d'=' -f2-
+    sed -n "s/^[[:space:]]*${pattern}[[:space:]]*=[[:space:]]*//p" "$file" 2>/dev/null | head -n 1
 }
 
 # lp_bundle_tomcat_dir [bundle_dir] — echo the first tomcat-* dir of the bundle (default $BUNDLE_DIR).
@@ -133,11 +134,13 @@ lp_server_xml_marker() {
 _lp_server_xml_element_tags() {
     local server_xml="$1"
     local element="$2"
-    tr '\n' ' ' < "$server_xml" | grep -o "<${element}[[:space:]][^>]*>"
+    tr '\n' ' ' < "$server_xml" \
+        | sed 's/<!--\([^-]\|-[^-]\)*-->//g' \
+        | grep -o "<${element}[[:space:]][^>]*>"
 }
 
 # lp_bundle_server_xml_port <kind> [bundle_dir] — echo the port server.xml holds for a kind
-# (shutdown|http|ajp|https). Prints nothing and returns 1 when absent or not a plain number.
+# (shutdown|http|ajp|https), ignoring XML comments. Prints nothing and returns 1 when absent or not a plain number.
 lp_bundle_server_xml_port() {
     local kind="$1"
     local bundle_dir="${2:-$BUNDLE_DIR}"

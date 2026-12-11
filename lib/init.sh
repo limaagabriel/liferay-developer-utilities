@@ -7,6 +7,18 @@ _lp_is_executed() {
     [[ "$1" == "${0}" ]]
 }
 
+# Read-only commands whose stdout is meant for command substitution: lp.sh runs
+# them without the banner/footer, and bin/lp-query allows only these.
+_LP_QUERY_CMDS="bundle/status worktree/path modules/changed"
+
+# _lp_is_query_cmd <namespace>/<command> — true if the command is in _LP_QUERY_CMDS.
+_lp_is_query_cmd() {
+    case " $_LP_QUERY_CMDS " in
+        *" $1 "*) return 0 ;;
+        *)        return 1 ;;
+    esac
+}
+
 # lp_init_command <namespace> <command> "$@"
 # Sources libs/config, handles --help and --verbose flags.
 lp_init_command() {

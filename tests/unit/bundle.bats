@@ -191,3 +191,43 @@ XML
     run lp_get_property "$HOME/none.properties" "a"
     [ "$status" -ne 0 ]
 }
+
+@test "lp_bundle_server_xml_port ignores commented-out elements, including multi-line comments" {
+    source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
+    BUNDLE_DIR="$HOME/bundle"
+    mkdir -p "$BUNDLE_DIR/tomcat-9.0.1/conf"
+    cat > "$BUNDLE_DIR/tomcat-9.0.1/conf/server.xml" <<'XML'
+<Server port="8005">
+    <!-- <Connector port="7070" protocol="HTTP/1.1" /> -->
+    <Connector port="8080" protocol="HTTP/1.1" />
+    <!-- Define an AJP 1.3 Connector on port 8009 -->
+    <!--
+    <Connector protocol="AJP/1.3"
+               port="8023"
+               />
+    -->
+</Server>
+XML
+
+    run lp_bundle_server_xml_port http
+    [ "$status" -eq 0 ]
+    [ "$output" = "8080" ]
+
+    run lp_bundle_server_xml_port ajp
+    [ "$status" -ne 0 ]
+    [ -z "$output" ]
+}
+
+@test "lp_get_property accepts whitespace around the equals sign" {
+    source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
+    printf 'a.b = 1\n  jdbc.default.password  =  s3 cret\nab=2\n' > "$HOME/p.properties"
+
+    run lp_get_property "$HOME/p.properties" "a.b"
+    [ "$output" = "1" ]
+
+    run lp_get_property "$HOME/p.properties" "jdbc.default.password"
+    [ "$output" = "s3 cret" ]
+
+    run lp_get_property "$HOME/p.properties" "a"
+    [ -z "$output" ]
+}
