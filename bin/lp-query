@@ -1,0 +1,35 @@
+#!/bin/bash
+# WHY: executed, never sourced, so BASH_SOURCE is safe here. Resolve symlinks so a
+# link on PATH still finds the repo.
+_lp_self="${BASH_SOURCE[0]}"
+while [[ -L "$_lp_self" ]]; do
+    _lp_link="$(readlink "$_lp_self")"
+    [[ "$_lp_link" == /* ]] && _lp_self="$_lp_link" || _lp_self="$(dirname "$_lp_self")/$_lp_link"
+done
+_LP_SCRIPTS_DIR="$(cd "$(dirname "$_lp_self")/.." && pwd)"
+export _LP_SCRIPTS_DIR
+unset _lp_self _lp_link
+
+source "$_LP_SCRIPTS_DIR/lib/init.sh"
+
+_lp_query_usage() {
+    echo "Usage: lp-query <namespace> <command> [args...]" >&2
+    echo "Read-only commands: $_LP_QUERY_CMDS" >&2
+}
+
+if [[ $# -lt 2 ]]; then
+    _lp_query_usage
+    exit 2
+fi
+
+_lp_ns="$1"
+_lp_cmd="$2"
+shift 2
+
+if [[ ! "$_lp_ns" =~ ^[A-Za-z0-9_-]+$ || ! "$_lp_cmd" =~ ^[A-Za-z0-9_-]+$ ]] \
+    || ! _lp_is_query_cmd "$_lp_ns/$_lp_cmd"; then
+    echo "lp-query: $_lp_ns $_lp_cmd is not a read-only query" >&2
+    exit 2
+fi
+
+exec bash "$_LP_SCRIPTS_DIR/commands/$_lp_ns/$_lp_cmd.sh" "$@"

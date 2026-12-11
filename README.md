@@ -86,6 +86,13 @@ lp portal cdm     # Fuzzy search modules and jump to them (cd + fzf)
 lp portal gw ...  # Run gradle tasks from any directory within a worktree
 ```
 
+### Scripting and Agents
+`bin/lp-query` is a read-only, banner-free entry point for scripts and agents. It works without the `lp` shell function, so it never resolves to CUPS `lp`. It runs only the commands listed in `_LP_QUERY_CMDS` (`lib/init.sh`) and exits 2 for any other command.
+```bash
+~/dev/scripts/bin/lp-query worktree path my-feature  # Print the worktree path
+~/dev/scripts/bin/lp-query bundle status my-feature  # Print KEY=value bundle facts
+```
+
 ## Configuration
 
 Your configuration is stored in `~/.config/lp/config`. You can view your current resolved configuration by running:

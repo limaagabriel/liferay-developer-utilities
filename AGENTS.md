@@ -15,6 +15,7 @@ Bash CLI tools for Liferay Portal dev workflows. Manages Git worktrees, server b
 - **Libs:** `lib/init.sh` (`lp_init_command` setup helper), `lib/output.sh` (logging + exec helpers), `lib/help.sh` (help registry), `lib/worktree.sh`, `lib/session.sh`.
 - **Completions:** `completions.sh` — branch-name tab-completion.
 - **Aliases:** `aliases.sh` exposes `cdm` → `lp portal cdm`, `gw` → `lp portal gw`.
+- **Query entry point:** `bin/lp-query <namespace> <command> [args…]` — read-only, banner-free, works without the `lp` shell function (safe for scripts, agents, non-interactive shells). It runs only the commands in `_LP_QUERY_CMDS` (`lib/init.sh`); anything else exits 2.
 
 ## Code Style — Clean Code
 
