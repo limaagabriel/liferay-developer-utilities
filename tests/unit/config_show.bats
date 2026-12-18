@@ -25,3 +25,10 @@ teardown() {
     [ "$status" -eq 0 ]
     [[ "$output" == *"PORT_BASELINE              = 8100"* ]]
 }
+
+@test "config show lists the default session backend" {
+    run "$_LP_SCRIPTS_DIR/commands/config/show.sh"
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"SESSION_BACKEND            = tmux"* ]]
+}

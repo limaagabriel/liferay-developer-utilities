@@ -378,3 +378,89 @@ GOLDEN
 )
     [ "$actual" = "$expected" ]
 }
+
+link_tools_without_tmux() {
+    local tool path
+    for tool in bash tr dirname basename cat grep sed git mktemp date mkdir env sleep head tail cut sort wc awk readlink uname whoami; do
+        path=$(command -v "$tool") && ln -sf "$path" "$HOME/bin/$tool"
+    done
+}
+
+@test "start, enter, stop and list stop with an install hint when tmux is missing" {
+    mkdir -p "$HOME/dev/projects/liferay-portal-feat"
+    link_tools_without_tmux
+
+    local command
+    for command in start enter stop list; do
+        run env PATH="$HOME/bin" "$HOME/bin/bash" "$_LP_SCRIPTS_DIR/commands/session/$command.sh" feat < /dev/null
+
+        [ "$status" -ne 0 ]
+        [[ "$output" == *"'tmux' is not installed"* ]]
+        [ ! -s "$CALLS_LOG" ]
+    done
+}
+
+@test "start with a bogus SESSION_BACKEND in the config stops before creating a session" {
+    mkdir -p "$HOME/dev/projects/liferay-portal-feat"
+    echo 'SESSION_BACKEND=bogus' >> "$XDG_CONFIG_HOME/lp/config"
+    stub_tmux_version "tmux 3.7c"
+
+    run bash -c "'$_LP_SCRIPTS_DIR/commands/session/start.sh' feat < /dev/null"
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Unknown session backend 'bogus'"* ]]
+    ! grep -q "new-session" "$CALLS_LOG"
+}
+
+@test "start --backend tmux beats a bogus SESSION_BACKEND in the config" {
+    mkdir -p "$HOME/dev/projects/liferay-portal-feat"
+    echo 'SESSION_BACKEND=bogus' >> "$XDG_CONFIG_HOME/lp/config"
+    stub_tmux_version "tmux 3.7c"
+    lp_stub mktemp 'echo "$HOME/tmpfile"'
+
+    run bash -c "'$_LP_SCRIPTS_DIR/commands/session/start.sh' --backend tmux feat < /dev/null"
+
+    grep -q "^tmux new-session" "$CALLS_LOG"
+}
+
+@test "start --backend without a value fails before any step" {
+    mkdir -p "$HOME/dev/projects/liferay-portal-feat"
+    stub_tmux_version "tmux 3.7c"
+
+    run bash -c "'$_LP_SCRIPTS_DIR/commands/session/start.sh' feat --backend < /dev/null"
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Option --backend requires a value."* ]]
+    [[ "$output" != *"[1/"* ]]
+    ! grep -q "new-session" "$CALLS_LOG"
+}
+
+@test "enter, stop and list refuse an unknown --backend" {
+    lp_stub tmux 0
+
+    local command
+    for command in enter stop list; do
+        run "$_LP_SCRIPTS_DIR/commands/session/$command.sh" --backend bogus
+
+        [ "$status" -ne 0 ]
+        [[ "$output" == *"Unknown session backend 'bogus'"* ]]
+    done
+    [ ! -s "$CALLS_LOG" ]
+}
+
+@test "enter --backend tmux still attaches to the branch's session" {
+    lp_stub tmux 0
+
+    run "$_LP_SCRIPTS_DIR/commands/session/enter.sh" --backend tmux feat
+
+    grep -q "^tmux attach-session" "$CALLS_LOG"
+}
+
+@test "session start --help shows --backend" {
+    source "$_LP_SCRIPTS_DIR/lib/output.sh"
+    source "$_LP_SCRIPTS_DIR/lib/help.sh"
+
+    run lp_print_command_help session start
+
+    [[ "$output" == *"--backend <name>"* ]]
+}

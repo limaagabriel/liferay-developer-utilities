@@ -3,11 +3,21 @@ source "$_LP_SCRIPTS_DIR/lib/init.sh"
 lp_init_command "session" "list" "$@"
 source "$_LP_SCRIPTS_DIR/lib/session.sh"
 
-check_dependencies() {
-    if ! _lp_session_backend "$BACKEND" installed; then
-        lp_error "'$BACKEND' is not installed. Please install it to use sessions."
-        return 1 2>/dev/null || exit 1
-    fi
+parse_arguments() {
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --backend)
+                _lp_session_backend_take_flag "$2" || return $?
+                shift 2
+                ;;
+            --verbose|-v) shift ;;
+            -*)
+                lp_error "Unknown option: $1"
+                return 1 2>/dev/null || exit 1
+                ;;
+            *) shift ;;
+        esac
+    done
 }
 
 print_lines() {
@@ -35,8 +45,9 @@ list_sessions() {
 }
 
 main() {
-    BACKEND=$(_lp_session_backend_choose)
-    check_dependencies || return $?
+    parse_arguments "$@" || return $?
+    BACKEND=$(_lp_session_backend_choose) || return $?
+    _lp_session_backend_require "$BACKEND" || return $?
     list_sessions
 }
 

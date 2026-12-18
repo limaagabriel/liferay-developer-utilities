@@ -94,3 +94,10 @@ _lp_loaded_port_baseline() {
     [ "$(_lp_loaded_port_baseline)" = "8100" ]
     [[ "$output" != *"PORT_BASELINE changed"* ]]
 }
+
+@test "init writes the chosen session backend" {
+    run bash -c "printf 'y\n\n\n\n\n\n\n\n\n\n\n\n\n\ntmux\n' | '$_LP_SCRIPTS_DIR/commands/config/init.sh'"
+
+    [ "$status" -eq 0 ]
+    grep -qx "SESSION_BACKEND=tmux" "$XDG_CONFIG_HOME/lp/config"
+}

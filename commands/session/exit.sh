@@ -16,7 +16,7 @@ exit_session() {
 }
 
 main() {
-    BACKEND=$(_lp_session_backend_choose)
+    BACKEND=$(_lp_session_backend_current) || return $?
     check_inside_session || return $?
     exit_session
 }

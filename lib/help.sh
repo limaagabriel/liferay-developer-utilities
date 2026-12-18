@@ -253,10 +253,10 @@ _lp_cmd_usage() {
         postgresql/drop)  echo "lp postgresql drop [-y|--yes] [branch]" ;;
         postgresql/status) echo "lp postgresql status" ;;
         postgresql/remove) echo "lp postgresql remove [-y|--yes]" ;;
-        session/list)     echo "lp session list" ;;
-        session/start)    echo "lp session start [options] [branch]" ;;
-        session/stop)     echo "lp session stop [branch]" ;;
-        session/enter)    echo "lp session enter [branch]" ;;
+        session/list)     echo "lp session list [--backend <name>]" ;;
+        session/start)    echo "lp session start [options] [--backend <name>] [branch]" ;;
+        session/stop)     echo "lp session stop [--backend <name>] [branch]" ;;
+        session/enter)    echo "lp session enter [--backend <name>] [branch]" ;;
         session/exit)     echo "lp session exit" ;;
         session/add)      echo "lp session add [options] <window-name>" ;;
         session/rebuild)  echo "lp session rebuild" ;;
@@ -501,7 +501,8 @@ _lp_cmd_opts() {
             echo "  -h, --help      Show this help"
             ;;
         session/list)
-            echo "  -h, --help      Show this help"
+            echo "      --backend <name>  Session backend to use (default: SESSION_BACKEND config, then tmux)"
+            echo "  -h, --help        Show this help"
             ;;
         session/start)
             echo "  -n, --no-build           Create the bundle window but don't start the build automatically"
@@ -509,16 +510,19 @@ _lp_cmd_opts() {
             echo "  -d, --description        Add a brief description to the session"
             echo "  -s, --status             Set a status (pending, progress, review, important, ready)"
             echo "  -f, --from-base <name>   Clone from a base bundle instead of building from scratch"
+            echo "      --backend <name>     Session backend to use (default: SESSION_BACKEND config, then tmux)"
             echo "  -h, --help               Show this help"
-            echo "  Note: Requires 'tmux' 3.2 or newer. 'lazygit' is recommended for the git window."
+            echo "  Note: With tmux, requires 3.2 or newer. 'lazygit' is recommended for the git window."
             echo "  Note: Every window sees LP_SESSION_NAME, LP_BRANCH, LP_WORKTREE_DIR and LP_BUNDLE_DIR."
             echo "        Example config line: SESSION_CUSTOM_WINDOWS='agent:claude --name \"\$LP_SESSION_NAME\"'"
             ;;
         session/stop)
-            echo "  -h, --help      Show this help"
+            echo "      --backend <name>  Session backend to use (default: SESSION_BACKEND config, then tmux)"
+            echo "  -h, --help        Show this help"
             ;;
         session/enter)
-            echo "  -h, --help      Show this help"
+            echo "      --backend <name>  Session backend to use (default: SESSION_BACKEND config, then tmux)"
+            echo "  -h, --help        Show this help"
             ;;
         session/exit)
             echo "  -h, --help      Show this help"

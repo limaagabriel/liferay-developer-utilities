@@ -28,8 +28,66 @@ _lp_session_backend() {
     "_lp_session_${backend}_${op}" "$@"
 }
 
+_lp_session_backend_known() {
+    local name="$1"
+    local known
+    while IFS= read -r known; do
+        [[ "$known" == "$name" ]] && return 0
+    done < <(_lp_session_backend_names)
+    return 1
+}
+
+_lp_session_backend_validate() {
+    local name="$1"
+
+    _lp_session_backend_known "$name" && return 0
+    lp_error "Unknown session backend '$name' (known: ${_LP_SESSION_BACKENDS// /, })."
+    return 1
+}
+
+# _lp_session_backend_take_flag <value> — the value of --backend; kept for _lp_session_backend_choose.
+_lp_session_backend_take_flag() {
+    local value="$1"
+
+    if [[ -z "$value" || "$value" == -* ]]; then
+        lp_error "Option --backend requires a value."
+        return 1
+    fi
+    _lp_session_backend_validate "$value" || return $?
+    _LP_SESSION_BACKEND_FLAG="$value"
+}
+
+# Precedence: --backend flag, then SESSION_BACKEND from the config, then tmux.
+# Callers build function names from the result, so it is always a registered backend.
 _lp_session_backend_choose() {
-    echo "tmux"
+    local backend="${_LP_SESSION_BACKEND_FLAG:-${SESSION_BACKEND:-tmux}}"
+
+    _lp_session_backend_validate "$backend" || return $?
+    echo "$backend"
+}
+
+# The multiplexer the caller is running inside, when it is exactly one; otherwise the chosen one.
+_lp_session_backend_current() {
+    local name
+    local found=""
+    local count=0
+
+    while IFS= read -r name; do
+        _lp_session_backend "$name" inside || continue
+        found="$name"
+        count=$((count + 1))
+    done < <(_lp_session_backend_names)
+
+    [[ "$count" -eq 1 ]] || { _lp_session_backend_choose; return $?; }
+    echo "$found"
+}
+
+_lp_session_backend_require() {
+    local backend="$1"
+
+    _lp_session_backend "$backend" installed && return 0
+    lp_error "'$backend' is not installed. Please install it to use sessions."
+    return 1
 }
 
 _lp_session_backend_load

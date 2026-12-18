@@ -3,12 +3,9 @@ source "$_LP_SCRIPTS_DIR/lib/init.sh"
 lp_init_command "session" "start" "$@"
 source "$_LP_SCRIPTS_DIR/lib/session.sh"
 
-check_dependencies() {
-    if ! _lp_session_backend "$BACKEND" installed; then
-        lp_error "'$BACKEND' is not installed. Please install it to use sessions."
-        return 1 2>/dev/null || exit 1
-    fi
-    _lp_session_backend "$BACKEND" check_start || return $?
+check_backend() {
+    _lp_session_backend_require "$BACKEND" || return $?
+    _lp_session_backend "$BACKEND" check_start
 }
 
 parse_arguments() {
@@ -32,6 +29,10 @@ parse_arguments() {
                     lp_error "Option $1 requires a base bundle name."
                     return 1 2>/dev/null || exit 1
                 fi
+                ;;
+            --backend)
+                _lp_session_backend_take_flag "$2" || return $?
+                shift 2
                 ;;
             --verbose|-v)  shift ;;
             -*)
@@ -222,9 +223,9 @@ get_total_steps() {
 }
 
 main() {
-    BACKEND=$(_lp_session_backend_choose)
-    check_dependencies || return 1
     parse_arguments "$@" || return 1
+    BACKEND=$(_lp_session_backend_choose) || return $?
+    check_backend || return $?
     lp_branch_vars "$BRANCH" || return $?
     lp_validate_worktree || return 1
     handle_existing_session || return 0
