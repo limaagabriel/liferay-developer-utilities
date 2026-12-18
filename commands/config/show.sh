@@ -28,6 +28,7 @@ display_config_values() {
     lp_info "DEFAULT_DATABASE           = $DEFAULT_DATABASE"
     lp_info "SESSION_CUSTOM_WINDOWS     = $SESSION_CUSTOM_WINDOWS"
     lp_info "ENABLE_PORT_OFFSET         = $ENABLE_PORT_OFFSET"
+    lp_info "PORT_BASELINE              = $PORT_BASELINE"
 }
 
 main() {

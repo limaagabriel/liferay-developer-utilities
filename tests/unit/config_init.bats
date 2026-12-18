@@ -16,7 +16,7 @@ _lp_loaded_custom_windows() {
 
 _lp_run_init_with_windows_answer() {
     local answer="$1"
-    printf 'y\n\n\n\n\n\n\n\n\n\n\n%s\n\n' "$answer" |
+    printf 'y\n\n\n\n\n\n\n\n\n\n\n%s\n\n\n' "$answer" |
         "$_LP_SCRIPTS_DIR/commands/config/init.sh"
 }
 
@@ -46,4 +46,51 @@ _lp_run_init_with_windows_answer() {
 
     [ "$status" -eq 0 ]
     [ "$(_lp_loaded_custom_windows)" = "$literal" ]
+}
+
+_lp_run_init_with_baseline_answer() {
+    local baseline="$1"
+    local offsets="${2:-yes}"
+    printf 'y\n\n\n\n\n\n\n\n\n\n\n\n%s\n%s\n' "$offsets" "$baseline" |
+        "$_LP_SCRIPTS_DIR/commands/config/init.sh"
+}
+
+_lp_loaded_port_baseline() {
+    bash -c 'source "$1" && printf "%s" "$PORT_BASELINE"' _ "$XDG_CONFIG_HOME/lp/config"
+}
+
+@test "init writes the typed port baseline and says how to apply the change" {
+    run _lp_run_init_with_baseline_answer "8100"
+
+    [ "$status" -eq 0 ]
+    [ "$(_lp_loaded_port_baseline)" = "8100" ]
+    [[ "$output" == *"PORT_BASELINE changed from 8080 to 8100"* ]]
+    [[ "$output" == *"lp bundle ports <branch>"* ]]
+    [[ "$output" == *"Restart running bundles after re-running lp bundle ports"* ]]
+}
+
+@test "init defaults the port baseline to 8080 without a change hint" {
+    run _lp_run_init_with_baseline_answer ""
+
+    [ "$status" -eq 0 ]
+    [ "$(_lp_loaded_port_baseline)" = "8080" ]
+    [[ "$output" != *"PORT_BASELINE changed"* ]]
+}
+
+@test "re-running init with the same port baseline prints no change hint" {
+    printf 'PORT_BASELINE=8100\n' >> "$XDG_CONFIG_HOME/lp/config"
+
+    run _lp_run_init_with_baseline_answer ""
+
+    [ "$status" -eq 0 ]
+    [ "$(_lp_loaded_port_baseline)" = "8100" ]
+    [[ "$output" != *"PORT_BASELINE changed"* ]]
+}
+
+@test "init writes a changed port baseline but prints no hint when port offsets are answered no" {
+    run _lp_run_init_with_baseline_answer "8100" "no"
+
+    [ "$status" -eq 0 ]
+    [ "$(_lp_loaded_port_baseline)" = "8100" ]
+    [[ "$output" != *"PORT_BASELINE changed"* ]]
 }

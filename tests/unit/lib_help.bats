@@ -137,3 +137,17 @@ setup() {
     [[ "$output" == *"mysql"* ]]
     [[ "$output" == *"postgresql"* ]]
 }
+
+@test "lp_print_command_help bundle kill says it refuses a process outside the bundle" {
+    run lp_print_command_help "bundle" "kill"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"refuses (even with -y) when the process on the bundle's HTTP port is not this bundle's server"* ]]
+}
+
+@test "lp_print_command_help bundle ports explains PORT_BASELINE and the re-run hint" {
+    run lp_print_command_help "bundle" "ports"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"PORT_BASELINE - 8080"* ]]
+    [[ "$output" == *"master gets PORT_BASELINE (offsets on only)"* ]]
+    [[ "$output" == *"re-run 'lp bundle ports <branch>'"* ]]
+}

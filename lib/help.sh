@@ -429,6 +429,7 @@ _lp_cmd_opts() {
             echo "  -y, --yes       Skip confirmation prompt"
             echo "  -v, --verbose   Show full output"
             echo "  -h, --help      Show this help"
+            echo "  Note: refuses (even with -y) when the process on the bundle's HTTP port is not this bundle's server"
             ;;
         bundle/reset)
             echo "  -y, --yes       Skip confirmation prompt"
@@ -468,6 +469,8 @@ _lp_cmd_opts() {
             echo "  -r, --reassign         Drop the saved offset and pick the lowest free one"
             echo "  -v, --verbose          Show full output"
             echo "  -h, --help             Show this help"
+            echo "  Note: each port = Liferay default + (PORT_BASELINE - 8080) + offset; master gets PORT_BASELINE (offsets on only)"
+            echo "  Note: after changing PORT_BASELINE (even by hand), re-run 'lp bundle ports <branch>' for each bundle and restart running ones"
             ;;
         mysql/reset)
             echo "  -v, --verbose   Show full docker output"

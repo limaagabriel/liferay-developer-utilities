@@ -1,5 +1,6 @@
 #!/bin/bash
 source "$_LP_SCRIPTS_DIR/lib/init.sh"
+source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
 lp_init_command "config" "init" "$@"
 
 check_existing_config() {
@@ -48,6 +49,7 @@ prompt_for_all_values() {
     prompt_for_value DEFAULT_DATABASE_VAL "Default database (hypersonic|mysql|postgresql)" "${DEFAULT_DATABASE:-hypersonic}"
     prompt_for_value SESSION_CUSTOM_WINDOWS_VAL "Custom tmux windows (name1:cmd1,name2:cmd2)" "${SESSION_CUSTOM_WINDOWS:-}"
     prompt_for_value ENABLE_PORT_OFFSET_VAL "Enable per-bundle port offsets for parallel servers (yes/no)" "${ENABLE_PORT_OFFSET:-no}"
+    prompt_for_value PORT_BASELINE_VAL "Port baseline: master's HTTP port when port offsets are on" "${PORT_BASELINE:-8080}"
 }
 
 quote_for_config() {
@@ -87,11 +89,29 @@ WORKTREE_LIMIT=$WORKTREE_LIMIT_VAL
 DEFAULT_DATABASE=$DEFAULT_DATABASE_VAL
 SESSION_CUSTOM_WINDOWS=$session_custom_windows_literal
 ENABLE_PORT_OFFSET=$ENABLE_PORT_OFFSET_VAL
+PORT_BASELINE=$PORT_BASELINE_VAL
 EOF
+}
+
+new_answers_enable_port_offset() {
+    local ENABLE_PORT_OFFSET="$ENABLE_PORT_OFFSET_VAL"
+
+    lp_port_offset_enabled
+}
+
+report_baseline_change() {
+    local previous_baseline="$1"
+
+    [[ "$PORT_BASELINE_VAL" != "$previous_baseline" ]] || return 0
+    new_answers_enable_port_offset || return 0
+    lp_info "PORT_BASELINE changed from $previous_baseline to $PORT_BASELINE_VAL."
+    lp_info "Existing bundles keep their ports until you run 'lp bundle ports <branch>' for each one."
+    lp_info "Restart running bundles after re-running lp bundle ports."
 }
 
 main() {
     check_existing_config || return 0
+    local previous_baseline="${PORT_BASELINE:-8080}"
     prompt_for_all_values || return $?
     write_config_file || return $?
 
@@ -99,6 +119,7 @@ main() {
     echo ""
     lp_success "Config written to '$config_file'."
     lp_info "Run 'lp config' to verify the resolved values."
+    report_baseline_change "$previous_baseline" || return $?
 }
 
 main "$@"
