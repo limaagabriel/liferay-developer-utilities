@@ -61,12 +61,11 @@ validate_environment() {
 apply_port_offset() {
     lp_port_offset_enabled || return 0
 
-    local offset
-    offset=$(lp_bundle_offset "$LP_DETECTED_BRANCH")
-    [[ -z "$offset" || "$offset" -eq 0 ]] && return 0
+    local http offset
+    http=$(lp_bundle_port http "$LP_DETECTED_BRANCH") || return $?
+    [[ "$http" -eq "$(_lp_port_base http)" ]] && return 0
 
-    local http
-    http=$(lp_bundle_port http "$LP_DETECTED_BRANCH")
+    offset=$(lp_bundle_offset "$LP_DETECTED_BRANCH")
     export PORTAL_URL="http://localhost:$http"
     lp_info "Targeting $PORTAL_URL (offset $offset)"
 }
