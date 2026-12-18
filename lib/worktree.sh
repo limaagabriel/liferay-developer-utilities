@@ -123,3 +123,22 @@ lp_resolve_workspace_dir() {
     lp_error "Not in a Liferay Portal repository or worktree."
     return 1
 }
+
+# _lp_get_branches — output branch names derived from git worktrees
+# Branches are extracted by stripping the BASE_PROJECT_DIR/MAIN_REPO_NAME- prefix
+# from each registered worktree path, consistent with lp_branch_vars in config.sh.
+# Needs the config loaded: prints nothing when MAIN_REPO_DIR is unset or missing.
+_lp_get_branches() {
+    [[ -n "${MAIN_REPO_DIR:-}" && -d "$MAIN_REPO_DIR" ]] || return 0
+
+    echo "master"
+    echo "ee"
+
+    local prefix="${BASE_PROJECT_DIR}/${MAIN_REPO_NAME}-"
+
+    git -C "$MAIN_REPO_DIR" worktree list --porcelain 2>/dev/null \
+        | awk '/^worktree /{sub(/^worktree /, ""); print}' \
+        | while IFS= read -r wt_path; do
+            [[ "$wt_path" == "$prefix"* ]] && echo "${wt_path#$prefix}"
+        done
+}

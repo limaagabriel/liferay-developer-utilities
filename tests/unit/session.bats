@@ -464,3 +464,14 @@ link_tools_without_tmux() {
 
     [[ "$output" == *"--backend <name>"* ]]
 }
+
+@test "start attaches to an existing tmux session and does not create another" {
+    mkdir -p "$HOME/dev/projects/liferay-portal-feat"
+    lp_stub tmux 0
+
+    run bash -c "'$_LP_SCRIPTS_DIR/commands/session/start.sh' feat < /dev/null"
+
+    [ "$status" -eq 0 ]
+    grep -q "^tmux attach-session -t feat" "$CALLS_LOG"
+    ! grep -q "new-session" "$CALLS_LOG"
+}

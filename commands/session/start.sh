@@ -8,6 +8,11 @@ check_backend() {
     _lp_session_backend "$BACKEND" check_start
 }
 
+check_backend_options() {
+    [[ -n "$DESCRIPTION$STATUS_NAME" ]] || return 0
+    _lp_session_backend_require_tmux "start -d/-s" "$BACKEND"
+}
+
 parse_arguments() {
     SKIP_BUNDLE=false
     BUILD_ONLY=false
@@ -60,13 +65,13 @@ parse_arguments() {
     lp_resolve_branch --reference --default-master
 }
 
+# Returns 0 when the session already existed and the user has been attached to it.
 handle_existing_session() {
     SESSION_NAME=$(_lp_session_name "$BRANCH")
-    if _lp_session_backend "$BACKEND" has "$SESSION_NAME"; then
-        lp_info "Session '$SESSION_NAME' already exists. Attaching..."
-        _lp_session_backend "$BACKEND" attach "$SESSION_NAME"
-        return 0 2>/dev/null || exit 0
-    fi
+    _lp_session_backend "$BACKEND" has "$SESSION_NAME" || return 1
+    lp_info "Session '$SESSION_NAME' already exists. Attaching..."
+    _lp_session_backend "$BACKEND" attach "$SESSION_NAME"
+    return 0
 }
 
 get_bundle_command() {
@@ -123,25 +128,7 @@ echo "    2: git          -> Runs lazygit (if installed) for version control.";
 echo "    3: workspace    -> Your main shell for navigating and editing the repo.";
 $( [[ -n "$SESSION_CUSTOM_WINDOWS" ]] && echo "echo \"    4+: custom      -> Extra windows from your configuration.\";" )
 echo "";
-echo "  Navigation (tmux shortcuts):";
-echo "    Ctrl+b c       Create a new window (parallel terminal session)";
-echo "    Ctrl+b &       Kill the current window";
-echo "    Ctrl+b n       Next window";
-echo "    Ctrl+b p       Previous window";
-echo "    Ctrl+b 1-3     Go to specific window (e.g., Ctrl+b 1 for workspace)";
-echo "    Ctrl+b d       Detach from session (keep it running in background)";
-echo "";
-echo "  Scrolling:";
-echo "    Ctrl+b [       Enter scroll mode (copy mode)";
-echo "    Use Arrows/PgUp/PgDn to scroll, or mouse wheel if supported.";
-echo "    Press q to exit scroll mode and return to prompt.";
-echo "";
-echo "  Session Commands:";
-echo "    lp session add <name>     Add a new window to this session";
-echo "    lp session describe <msg> Update the session description";
-echo "    lp session status <status> Update the session status (e.g. ready)";
-echo "    lp session exit (or detach) Detach from this session (same as Ctrl+b d)";
-echo "    lp session enter          Re-enter an existing session";
+$(_lp_session_backend "$BACKEND" welcome_text)
 
 echo "";
 EOF
@@ -225,10 +212,11 @@ get_total_steps() {
 main() {
     parse_arguments "$@" || return 1
     BACKEND=$(_lp_session_backend_choose) || return $?
+    check_backend_options || return $?
     check_backend || return $?
     lp_branch_vars "$BRANCH" || return $?
     lp_validate_worktree || return 1
-    handle_existing_session || return 0
+    if handle_existing_session; then return 0; fi
 
     TOTAL_STEPS=$(get_total_steps)
     CURRENT_STEP=1

@@ -3,13 +3,15 @@
 
 source "$_LP_SCRIPTS_DIR/lib/session_backend.sh"
 
-# _lp_session_name <branch> — translate a branch name into a tmux-safe session name.
+# _lp_session_name <branch> — translate a branch name into a multiplexer-safe session name.
 # tmux reserves '.' and ':' as target separators (session:window.pane), so any
 # branch containing them (e.g. release-7.4.13.149) breaks `tmux -t` lookups.
+# zellij rejects '/' in session names ("Session name cannot contain '/'").
 _lp_session_name() {
     local name="$1"
     name="${name//./_}"
     name="${name//:/_}"
+    name="${name//\//_}"
     echo "$name"
 }
 

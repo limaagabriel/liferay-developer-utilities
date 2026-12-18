@@ -56,6 +56,7 @@ restart_portal() {
 }
 
 main() {
+    _lp_session_backend_require_tmux "restart" || return $?
     check_tmux_context || return $?
     verify_lp_session || return $?
     confirm_restart || return 0

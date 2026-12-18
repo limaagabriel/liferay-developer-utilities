@@ -60,6 +60,7 @@ send_rebuild_command() {
 }
 
 main() {
+    _lp_session_backend_require_tmux "rebuild" || return $?
     check_tmux_session || return $?
     validate_lp_session || return $?
     confirm_action || return 0

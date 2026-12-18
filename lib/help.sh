@@ -72,7 +72,7 @@ _lp_ns_desc() {
         mysql)    echo "Manage the MySQL Docker container" ;;
         postgresql) echo "Manage the PostgreSQL Docker container" ;;
         database) echo "Backend-aware database operations (routes to mysql, postgresql, or hypersonic)" ;;
-        session)  echo "Manage tmux-based development sessions" ;;
+        session)  echo "Manage tmux or zellij development sessions" ;;
         config)   echo "Manage per-user lp configuration" ;;
         git)      echo "Git utilities" ;;
         self)     echo "Maintenance for the lp tool itself" ;;
@@ -164,11 +164,11 @@ _lp_cmd_desc() {
         postgresql/drop)  echo "Drop a specific branch's database" ;;
         postgresql/status) echo "Check PostgreSQL container status and list databases" ;;
         postgresql/remove) echo "Remove the PostgreSQL container + all databases" ;;
-        session/list)     echo "List all active development sessions (tmux)" ;;
-        session/start)    echo "Start a new development session using tmux" ;;
-        session/stop)     echo "Stop a development session and kill tmux" ;;
+        session/list)     echo "List all active development sessions" ;;
+        session/start)    echo "Start a new development session using tmux or zellij" ;;
+        session/stop)     echo "Stop a development session and end its tmux or zellij session" ;;
         session/enter)    echo "Enter an existing development session" ;;
-        session/exit)     echo "Exit the current session (detach from tmux)" ;;
+        session/exit)     echo "Exit the current session (detach from tmux or zellij)" ;;
         session/add)      echo "Add a new window to the current session" ;;
         session/rebuild)  echo "Rebuild the bundle and restart the server in a session" ;;
         session/restart)  echo "Restart the server in a session" ;;
@@ -501,7 +501,7 @@ _lp_cmd_opts() {
             echo "  -h, --help      Show this help"
             ;;
         session/list)
-            echo "      --backend <name>  Session backend to use (default: SESSION_BACKEND config, then tmux)"
+            echo "      --backend <name>  Session backend: tmux (default) or zellij; overrides SESSION_BACKEND"
             echo "  -h, --help        Show this help"
             ;;
         session/start)
@@ -510,18 +510,19 @@ _lp_cmd_opts() {
             echo "  -d, --description        Add a brief description to the session"
             echo "  -s, --status             Set a status (pending, progress, review, important, ready)"
             echo "  -f, --from-base <name>   Clone from a base bundle instead of building from scratch"
-            echo "      --backend <name>     Session backend to use (default: SESSION_BACKEND config, then tmux)"
+            echo "      --backend <name>     Session backend: tmux (default) or zellij; overrides SESSION_BACKEND"
             echo "  -h, --help               Show this help"
             echo "  Note: With tmux, requires 3.2 or newer. 'lazygit' is recommended for the git window."
+            echo "  Note: -d and -s only work with tmux; zellij refuses them."
             echo "  Note: Every window sees LP_SESSION_NAME, LP_BRANCH, LP_WORKTREE_DIR and LP_BUNDLE_DIR."
             echo "        Example config line: SESSION_CUSTOM_WINDOWS='agent:claude --name \"\$LP_SESSION_NAME\"'"
             ;;
         session/stop)
-            echo "      --backend <name>  Session backend to use (default: SESSION_BACKEND config, then tmux)"
+            echo "      --backend <name>  Session backend: tmux (default) or zellij; overrides SESSION_BACKEND"
             echo "  -h, --help        Show this help"
             ;;
         session/enter)
-            echo "      --backend <name>  Session backend to use (default: SESSION_BACKEND config, then tmux)"
+            echo "      --backend <name>  Session backend: tmux (default) or zellij; overrides SESSION_BACKEND"
             echo "  -h, --help        Show this help"
             ;;
         session/exit)
@@ -531,24 +532,36 @@ _lp_cmd_opts() {
             echo "  -c, --command <cmd>  Run a command in the new window"
             echo "  -h, --help           Show this help"
             echo "  Note: The command can use LP_SESSION_NAME, LP_BRANCH, LP_WORKTREE_DIR and LP_BUNDLE_DIR."
+            echo "  Note: tmux only. Takes no --backend: it acts on the session it runs in"
+            echo "        (SESSION_BACKEND config outside a session) and refuses to run on zellij."
             ;;
         session/rebuild)
             echo "  -h, --help      Show this help"
+            echo "  Note: tmux only. Takes no --backend: it acts on the session it runs in"
+            echo "        (SESSION_BACKEND config outside a session) and refuses to run on zellij."
             ;;
         session/restart)
             echo "  -h, --help      Show this help"
+            echo "  Note: tmux only. Takes no --backend: it acts on the session it runs in"
+            echo "        (SESSION_BACKEND config outside a session) and refuses to run on zellij."
             ;;
         session/describe)
             echo "  -h, --help      Show this help"
+            echo "  Note: tmux only. Takes no --backend: it acts on the session it runs in"
+            echo "        (SESSION_BACKEND config outside a session) and refuses to run on zellij."
             ;;
         session/status)
             echo "  -h, --help      Show this help"
             echo "  Valid statuses: pending, progress, review, important, ready"
+            echo "  Note: tmux only. Takes no --backend: it acts on the session it runs in"
+            echo "        (SESSION_BACKEND config outside a session) and refuses to run on zellij."
             ;;
         session/update)
             echo "  -d, --describe <description>  Set or update the session description"
             echo "  -s, --status <status>        Set or update the session status"
             echo "  -h, --help                   Show this help"
+            echo "  Note: tmux only. Takes no --backend: it acts on the session it runs in"
+            echo "        (SESSION_BACKEND config outside a session) and refuses to run on zellij."
             ;;
         config/show)
             echo "  -h, --help   Show this help"

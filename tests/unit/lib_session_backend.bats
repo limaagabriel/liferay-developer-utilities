@@ -63,7 +63,7 @@ register_fake_backend() {
     SESSION_BACKEND=bogus run _lp_session_backend_choose
 
     [ "$status" -eq 1 ]
-    [[ "$output" == *"Unknown session backend 'bogus' (known: tmux)"* ]]
+    [[ "$output" == *"Unknown session backend 'bogus' (known: tmux, zellij)"* ]]
 }
 
 @test "the --backend flag beats a bogus SESSION_BACKEND" {
@@ -154,5 +154,62 @@ register_fake_backend() {
 
     run _lp_session_backend_require fake
 
+    [ "$status" -eq 0 ]
+}
+
+@test "zellij new_window fails with an error when no session is queued" {
+    run _lp_session_backend zellij new_window feat bundle /tmp /tmp/script
+
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"'new_window' needs 'new_session' for 'feat' first"* ]]
+}
+
+@test "zellij select_window fails with an error when no session is queued" {
+    run _lp_session_backend zellij select_window feat workspace
+
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"'select_window' needs 'new_session' for 'feat' first"* ]]
+}
+
+@test "zellij new_window fails for a session other than the queued one" {
+    _lp_session_backend zellij new_session feat workspace /tmp /tmp/script
+
+    run _lp_session_backend zellij new_window other bundle /tmp /tmp/script
+
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"for 'other' first"* ]]
+}
+
+@test "zellij new_window and select_window succeed after new_session" {
+    _lp_session_backend zellij new_session feat workspace /tmp /tmp/script LP_BRANCH=feat
+
+    _lp_session_backend zellij new_window feat bundle /tmp /tmp/script
+    _lp_session_backend zellij select_window feat workspace
+
+    [ "${#_LP_ZELLIJ_TABS[@]}" -eq 2 ]
+    [ "$_LP_ZELLIJ_FOCUS" = "workspace" ]
+}
+
+@test "_lp_session_zellij_kdl_string escapes quotes and backslashes" {
+    run _lp_session_zellij_kdl_string 'say "hi" \ done'
+
+    [ "$output" = '"say \"hi\" \\ done"' ]
+}
+
+@test "_lp_session_backend_require_tmux passes for tmux and refuses another backend" {
+    run _lp_session_backend_require_tmux describe tmux
+    [ "$status" -eq 0 ]
+
+    run _lp_session_backend_require_tmux describe zellij
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"'lp session describe' is not supported on zellij."* ]]
+}
+
+@test "_lp_session_backend_require_tmux follows the multiplexer the caller is inside" {
+    ZELLIJ=0 SESSION_BACKEND=tmux run _lp_session_backend_require_tmux add
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"'lp session add' is not supported on zellij."* ]]
+
+    TMUX=1 SESSION_BACKEND=zellij run _lp_session_backend_require_tmux add
     [ "$status" -eq 0 ]
 }

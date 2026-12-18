@@ -59,6 +59,7 @@ update_status() {
 }
 
 main() {
+    _lp_session_backend_require_tmux "status" || return $?
     check_dependencies || return $?
     parse_arguments "$@" || return $?
     validate_status || return $?

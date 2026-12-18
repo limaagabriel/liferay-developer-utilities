@@ -4,13 +4,13 @@ Guidance for AI agents working in this repo. Applies to all agents (Claude, Gemi
 
 ## Project: `lp`
 
-Bash CLI tools for Liferay Portal dev workflows. Manages Git worktrees, server bundles, MySQL, and tmux-based dev sessions.
+Bash CLI tools for Liferay Portal dev workflows. Manages Git worktrees, server bundles, MySQL, and tmux- or zellij-based dev sessions.
 
 ## Architecture
 
 - **Entrypoint:** `lp.sh` — sourced from user shell (`.zshrc` / `.bashrc`). Defines `$_LP_SCRIPTS_DIR`.
 - **Commands:** `commands/<namespace>/<command>.sh` (e.g. `commands/worktree/start.sh`).
-- **Sessions:** `session` namespace orchestrates tmux around a portal bundle, git UI (`lazygit`), and workspace shell. Core workflow.
+- **Sessions:** `session` namespace orchestrates tmux (default) or zellij, chosen by `SESSION_BACKEND` or `--backend`, around a portal bundle, git UI (`lazygit`), and workspace shell. Core workflow.
 - **Config:** `config.sh` loads `~/.config/lp/config` (per-user).
 - **Libs:** `lib/init.sh` (`lp_init_command` setup helper), `lib/output.sh` (logging + exec helpers), `lib/help.sh` (help registry), `lib/worktree.sh`, `lib/session.sh`.
 - **Completions:** `completions.sh` — branch-name tab-completion.

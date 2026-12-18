@@ -24,3 +24,9 @@ setup() {
         [ "$status" -eq 1 ]
     fi
 }
+
+@test "_lp_session_name replaces the characters tmux and zellij reject" {
+    source "$_LP_SCRIPTS_DIR/lib/session.sh"
+
+    [ "$(_lp_session_name release-7.4:x/y)" = "release-7_4_x_y" ]
+}

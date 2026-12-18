@@ -53,6 +53,7 @@ update_description() {
 }
 
 main() {
+    _lp_session_backend_require_tmux "describe" || return $?
     check_dependencies || return $?
     parse_arguments "$@" || return $?
     validate_arguments || return $?

@@ -4,7 +4,7 @@
 
 ## Key Features
 
--   **Development Sessions**: The "bread and butter" of `lp`. It uses `tmux` to orchestrate a unified development environment (bundle logs, git, and workspace shell) in a single terminal.
+-   **Development Sessions**: The "bread and butter" of `lp`. It uses `tmux` (or `zellij`) to orchestrate a unified development environment (bundle logs, git, and workspace shell) in a single terminal.
 -   **Git Worktree Management**: Quickly add, switch, and remove branch-specific worktrees.
 -   **Server Bundles**: Automated bundle management tied to your active worktree.
 -   **MySQL Support**: Easily start and reset the `lportal` database via Docker Compose.
@@ -43,13 +43,15 @@ lp config init
 ## Core Commands
 
 ### Development Sessions
-Orchestrate your workflow with `tmux`. These commands are the primary way to develop on Liferay Portal.
+Orchestrate your workflow with `tmux` (the default) or `zellij`. These commands are the primary way to develop on Liferay Portal.
 ```bash
-lp session start my-feature  # Start tmux with workspace shell, bundle, and git
+lp session start my-feature  # Start a session with workspace shell, bundle, and git
 lp session enter my-feature  # Re-attach to an existing session
 lp session exit (or detach)    # Detach from the session
 lp session stop my-feature   # Kill the session and stop the portal
 ```
+
+Pick the multiplexer with `SESSION_BACKEND=zellij` in `~/.config/lp/config`, or per command with `--backend zellij`. `describe`, `status`, `update`, `add`, `restart`, `rebuild` and `start -d/-s` work on tmux only.
 
 ### Git Worktrees
 Manage your portal development branches without constant `git checkout` switching.

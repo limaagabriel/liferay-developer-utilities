@@ -16,32 +16,17 @@ fi
 
 # Source help.sh for namespace alias resolution (idempotent — defines functions only).
 [[ -f "$_LP_COMPLETIONS_SCRIPTS_DIR/lib/help.sh" ]] && source "$_LP_COMPLETIONS_SCRIPTS_DIR/lib/help.sh"
+[[ -f "$_LP_COMPLETIONS_SCRIPTS_DIR/lib/worktree.sh" ]] && source "$_LP_COMPLETIONS_SCRIPTS_DIR/lib/worktree.sh"
 
-# _lp_get_branches — output branch names derived from git worktrees
-# Branches are extracted by stripping the BASE_PROJECT_DIR/MAIN_REPO_NAME- prefix
-# from each registered worktree path, consistent with lp_branch_vars in config.sh.
-_lp_get_branches() {
+# _lp_complete_branches — branch names for completion, from a freshly loaded config
+_lp_complete_branches() {
     local _config="$_LP_COMPLETIONS_SCRIPTS_DIR/config.sh"
     [[ -f "$_config" ]] || return 0
 
     # Source config silently. Don't bail on non-zero exit: config.sh may return
     # a non-zero code on some shells (e.g. zsh's ${!var} indirect expansion).
-    # We check MAIN_REPO_DIR below to decide whether to proceed.
     source "$_config" 2>/dev/null
-
-    # Require MAIN_REPO_DIR to be set and to exist
-    [[ -n "${MAIN_REPO_DIR:-}" && -d "$MAIN_REPO_DIR" ]] || return 0
-
-    echo "master"
-    echo "ee"
-
-    local prefix="${BASE_PROJECT_DIR}/${MAIN_REPO_NAME}-"
-
-    git -C "$MAIN_REPO_DIR" worktree list --porcelain 2>/dev/null \
-        | awk '/^worktree /{print $2}' \
-        | while IFS= read -r wt_path; do
-            [[ "$wt_path" == "$prefix"* ]] && echo "${wt_path#$prefix}"
-        done
+    _lp_get_branches
 }
 
 # _lp_has_branch_arg <ns> <cmd>
@@ -106,7 +91,7 @@ _lp_complete() {
     if [[ $COMP_CWORD -ge 3 && "$cur" != -* ]]; then
         if _lp_has_branch_arg "$ns" "$cmd"; then
             local branches
-            branches=$(_lp_get_branches)
+            branches=$(_lp_complete_branches)
             # shellcheck disable=SC2207
             COMPREPLY=( $(compgen -W "$branches" -- "$cur") )
         elif [[ "$ns" == "base" && ( "$cmd" == "info" || "$cmd" == "remove" || "$cmd" == "refresh" ) ]]; then
@@ -153,7 +138,7 @@ if [[ -n "${ZSH_VERSION:-}" ]]; then
         if (( CURRENT == 4 )); then
             if _lp_has_branch_arg "$ns" "$cmd"; then
                 local -a branches
-                branches=( $(_lp_get_branches) )
+                branches=( $(_lp_complete_branches) )
                 compadd -- "${branches[@]}"
             elif [[ "$ns" == "base" && ( "$cmd" == "info" || "$cmd" == "remove" || "$cmd" == "refresh" ) ]]; then
                 local -a names

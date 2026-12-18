@@ -83,6 +83,7 @@ apply_updates() {
 }
 
 main() {
+    _lp_session_backend_require_tmux "update" || return $?
     check_dependencies || return $?
     parse_arguments "$@" || return $?
     detect_session || return $?

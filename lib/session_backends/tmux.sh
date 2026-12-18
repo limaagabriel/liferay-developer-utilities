@@ -103,6 +103,30 @@ _lp_session_tmux_detach() {
     tmux detach-client
 }
 
+_lp_session_tmux_welcome_text() {
+    cat <<'EOF'
+echo "  Navigation (tmux shortcuts):";
+echo "    Ctrl+b c       Create a new window (parallel terminal session)";
+echo "    Ctrl+b &       Kill the current window";
+echo "    Ctrl+b n       Next window";
+echo "    Ctrl+b p       Previous window";
+echo "    Ctrl+b 1-3     Go to specific window (e.g., Ctrl+b 1 for workspace)";
+echo "    Ctrl+b d       Detach from session (keep it running in background)";
+echo "";
+echo "  Scrolling:";
+echo "    Ctrl+b [       Enter scroll mode (copy mode)";
+echo "    Use Arrows/PgUp/PgDn to scroll, or mouse wheel if supported.";
+echo "    Press q to exit scroll mode and return to prompt.";
+echo "";
+echo "  Session Commands:";
+echo "    lp session add <name>     Add a new window to this session";
+echo "    lp session describe <msg> Update the session description";
+echo "    lp session status <status> Update the session status (e.g. ready)";
+echo "    lp session exit (or detach) Detach from this session (same as Ctrl+b d)";
+echo "    lp session enter          Re-enter an existing session";
+EOF
+}
+
 _lp_session_tmux_is_lp_session() {
     local branch
     branch=$(tmux show-option -t "$1" -qv @lp-branch)

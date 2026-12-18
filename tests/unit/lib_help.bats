@@ -22,7 +22,7 @@ setup() {
     [ "$status" -eq 0 ]
     [[ "$output" == *"Usage: lp <namespace> <command> [args...]"* ]]
     [[ "$output" == *"worktree (w)  —  Manage git worktrees for portal branches"* ]]
-    [[ "$output" == *"session (s)  —  Manage tmux-based development sessions"* ]]
+    [[ "$output" == *"session (s)  —  Manage tmux or zellij development sessions"* ]]
 }
 
 @test "_lp_ns_alias resolves shorthand to real namespace" {

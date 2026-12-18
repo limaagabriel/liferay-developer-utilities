@@ -1,7 +1,9 @@
 #!/bin/bash
 
-_LP_SESSION_BACKENDS="tmux"
-_LP_SESSION_BACKEND_OPS="installed inside check_start has new_session decorate new_window select_window attach kill detach list"
+_LP_SESSION_BACKENDS="tmux zellij"
+# Session creation is committed by `attach`: new_session, new_window and select_window may only
+# queue state (zellij builds one layout from them), so callers must always attach after them.
+_LP_SESSION_BACKEND_OPS="installed inside check_start has new_session decorate new_window select_window attach kill detach list welcome_text"
 
 _lp_session_backend_names() {
     tr ' ' '\n' <<< "$_LP_SESSION_BACKENDS"
@@ -87,6 +89,18 @@ _lp_session_backend_require() {
 
     _lp_session_backend "$backend" installed && return 0
     lp_error "'$backend' is not installed. Please install it to use sessions."
+    return 1
+}
+
+# _lp_session_backend_require_tmux <command> [backend] — refuse a tmux-only command on another backend.
+# Without a backend it follows the multiplexer the caller is running in.
+_lp_session_backend_require_tmux() {
+    local command_name="$1"
+    local backend="${2:-}"
+
+    [[ -n "$backend" ]] || backend=$(_lp_session_backend_current) || return $?
+    [[ "$backend" == "tmux" ]] && return 0
+    lp_error "'lp session $command_name' is not supported on $backend."
     return 1
 }
 

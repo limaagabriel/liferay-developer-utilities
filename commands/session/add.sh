@@ -82,6 +82,7 @@ add_window() {
 }
 
 main() {
+    _lp_session_backend_require_tmux "add" || return $?
     check_tmux_session || return $?
     parse_arguments "$@" || return $?
     validate_arguments || return $?
