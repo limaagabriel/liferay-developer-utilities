@@ -67,10 +67,11 @@ parse_arguments() {
 
 # Returns 0 when the session already existed and the user has been attached to it.
 handle_existing_session() {
+    local existing
     SESSION_NAME=$(_lp_session_name "$BRANCH")
-    _lp_session_backend "$BACKEND" has "$SESSION_NAME" || return 1
-    lp_info "Session '$SESSION_NAME' already exists. Attaching..."
-    _lp_session_backend "$BACKEND" attach "$SESSION_NAME"
+    existing=$(_lp_session_backend_find "$SESSION_NAME" all) || return 1
+    lp_info "Session '$SESSION_NAME' already exists on $existing. Attaching..."
+    _lp_session_backend "$existing" attach "$SESSION_NAME"
     return 0
 }
 

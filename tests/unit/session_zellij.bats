@@ -25,7 +25,7 @@ case \"\$1\" in
         ;;
 esac
 "
-    lp_stub tmux 0
+    lp_stub tmux 'case "$1" in has-session) exit 1 ;; esac'
     lp_stub mktemp 'echo "$HOME/tmpfile"'
 }
 
@@ -44,6 +44,10 @@ run_start() {
     run bash -c "'$_LP_SCRIPTS_DIR/commands/session/start.sh' $* < /dev/null"
 }
 
+tmux_calls_besides_lookup() {
+    grep "^tmux" "$CALLS_LOG" | grep -v "^tmux has-session" || true
+}
+
 layout_tabs() {
     grep -o '^    tab name="[^"]*"' "$TEST_HOME/layout.kdl" | cut -d'"' -f2 | paste -sd, -
 }
@@ -56,7 +60,7 @@ layout_tabs() {
 
     [ "$status" -eq 0 ]
     grep -q "^zellij --session feat --new-session-with-layout .*\.kdl$" "$CALLS_LOG"
-    ! grep -q "^tmux" "$CALLS_LOG"
+    [ -z "$(tmux_calls_besides_lookup)" ]
     [ "$(layout_tabs)" = "workspace,bundle,git" ]
 }
 
@@ -68,7 +72,7 @@ layout_tabs() {
     run_start feat
 
     grep -q "^zellij --session feat --new-session-with-layout " "$CALLS_LOG"
-    ! grep -q "^tmux" "$CALLS_LOG"
+    [ -z "$(tmux_calls_besides_lookup)" ]
 }
 
 @test "the layout appends custom windows, focuses workspace and sets cwd and LP_* on every tab" {
@@ -277,6 +281,7 @@ link_tools_without_zellij() {
 @test "start with --backend zellij stops with an install hint when zellij is missing" {
     mkdir -p "$HOME/dev/projects/liferay-portal-feat"
     link_tools_without_zellij
+    rm "$HOME/bin/zellij"
 
     run env PATH="$HOME/bin" "$HOME/bin/bash" "$_LP_SCRIPTS_DIR/commands/session/start.sh" --backend zellij feat < /dev/null
 

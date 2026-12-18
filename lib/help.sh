@@ -501,8 +501,9 @@ _lp_cmd_opts() {
             echo "  -h, --help      Show this help"
             ;;
         session/list)
-            echo "      --backend <name>  Session backend: tmux (default) or zellij; overrides SESSION_BACKEND"
+            echo "      --backend <name>  Only list this backend (tmux or zellij); default: every installed backend"
             echo "  -h, --help        Show this help"
+            echo "  Note: Lists the sessions of every installed backend; --backend limits it to one."
             ;;
         session/start)
             echo "  -n, --no-build           Create the bundle window but don't start the build automatically"
@@ -518,12 +519,14 @@ _lp_cmd_opts() {
             echo "        Example config line: SESSION_CUSTOM_WINDOWS='agent:claude --name \"\$LP_SESSION_NAME\"'"
             ;;
         session/stop)
-            echo "      --backend <name>  Session backend: tmux (default) or zellij; overrides SESSION_BACKEND"
+            echo "      --backend <name>  Only look for the session on this backend (tmux or zellij)"
             echo "  -h, --help        Show this help"
+            echo "  Note: Without --backend, finds the session on any installed backend."
             ;;
         session/enter)
-            echo "      --backend <name>  Session backend: tmux (default) or zellij; overrides SESSION_BACKEND"
+            echo "      --backend <name>  Only look for the session on this backend (tmux or zellij)"
             echo "  -h, --help        Show this help"
+            echo "  Note: Without --backend, finds the session on any installed backend."
             ;;
         session/exit)
             echo "  -h, --help      Show this help"

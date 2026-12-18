@@ -344,6 +344,7 @@ write_started_catalina_log() {
     expected=$(cat <<'GOLDEN'
 tmux -V
 tmux has-session -t feat
+zellij list-sessions --no-formatting
 mktemp 
 tmux new-session -d -s feat -e LP_SESSION_NAME=feat -e LP_BRANCH=feat -e LP_WORKTREE_DIR=<HOME>/dev/projects/liferay-portal-feat -e LP_BUNDLE_DIR=<HOME>/dev/bundles/feat -n workspace -c <HOME>/dev/projects/liferay-portal-feat /bin/bash -ic "source <HOME>/tmpfile; exec /bin/bash"
 tmux set-option -t feat base-index 1

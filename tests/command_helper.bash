@@ -35,6 +35,7 @@ EOF
 
     export CALLS_LOG="$TEST_HOME/calls.log"
     : > "$CALLS_LOG"
+    lp_stub zellij 1
 }
 
 lp_command_teardown() {

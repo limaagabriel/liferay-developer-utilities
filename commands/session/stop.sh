@@ -35,21 +35,18 @@ resolve_session() {
 }
 
 stop_session() {
-    if _lp_session_backend "$BACKEND" has "$SESSION_NAME"; then
-        lp_step 1 1 "Stopping session '$SESSION_NAME'"
-        _lp_session_backend "$BACKEND" kill "$SESSION_NAME" || return $?
-        lp_success "Session stopped."
-    else
-        lp_error "Session '$SESSION_NAME' does not exist."
-        return 1 2>/dev/null || exit 1
-    fi
+    lp_step 1 1 "Stopping session '$SESSION_NAME'"
+    _lp_session_backend "$BACKEND" kill "$SESSION_NAME" || return $?
+    lp_success "Session stopped."
 }
 
 main() {
     parse_arguments "$@" || return $?
-    BACKEND=$(_lp_session_backend_choose) || return $?
-    _lp_session_backend_require "$BACKEND" || return $?
+    local chosen
+    chosen=$(_lp_session_backend_choose) || return $?
+    _lp_session_backend_require "$chosen" || return $?
     resolve_session || return $?
+    BACKEND=$(_lp_session_backend_find_existing "$SESSION_NAME") || return $?
     stop_session
 }
 

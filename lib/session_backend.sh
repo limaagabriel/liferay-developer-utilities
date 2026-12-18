@@ -104,4 +104,46 @@ _lp_session_backend_require_tmux() {
     return 1
 }
 
+# _lp_session_backend_candidates [all] — the backends to search for a session, chosen one first.
+# --backend narrows it to that backend alone, unless the caller asks for `all`.
+_lp_session_backend_candidates() {
+    local scope="${1:-}"
+    local chosen name
+
+    if [[ -n "$_LP_SESSION_BACKEND_FLAG" && "$scope" != "all" ]]; then
+        echo "$_LP_SESSION_BACKEND_FLAG"
+        return 0
+    fi
+    chosen=$(_lp_session_backend_choose) || return $?
+    echo "$chosen"
+    while IFS= read -r name; do
+        [[ "$name" == "$chosen" ]] && continue
+        _lp_session_backend "$name" installed && echo "$name"
+    done < <(_lp_session_backend_names)
+    return 0
+}
+
+# _lp_session_backend_find <session> [all] — echo the first candidate backend that has the session.
+_lp_session_backend_find() {
+    local session="$1"
+    local scope="${2:-}"
+    local backend
+
+    while IFS= read -r backend; do
+        _lp_session_backend "$backend" has "$session" < /dev/null || continue
+        echo "$backend"
+        return 0
+    done < <(_lp_session_backend_candidates "$scope")
+    return 1
+}
+
+# _lp_session_backend_find_existing <session> — like find, but reports a missing session.
+_lp_session_backend_find_existing() {
+    local session="$1"
+
+    _lp_session_backend_find "$session" && return 0
+    lp_error "Session '$session' does not exist."
+    return 1
+}
+
 _lp_session_backend_load

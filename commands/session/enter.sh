@@ -34,13 +34,6 @@ resolve_session() {
     SESSION_NAME=$(_lp_session_name "$BRANCH")
 }
 
-validate_session() {
-    if ! _lp_session_backend "$BACKEND" has "$SESSION_NAME"; then
-        lp_error "Session '$SESSION_NAME' does not exist."
-        return 1 2>/dev/null || exit 1
-    fi
-}
-
 enter_session() {
     lp_info "Entering session '$SESSION_NAME'..."
     _lp_session_backend "$BACKEND" select_window "$SESSION_NAME" workspace 2>/dev/null || true
@@ -49,10 +42,11 @@ enter_session() {
 
 main() {
     parse_arguments "$@" || return $?
-    BACKEND=$(_lp_session_backend_choose) || return $?
-    _lp_session_backend_require "$BACKEND" || return $?
+    local chosen
+    chosen=$(_lp_session_backend_choose) || return $?
+    _lp_session_backend_require "$chosen" || return $?
     resolve_session || return $?
-    validate_session || return $?
+    BACKEND=$(_lp_session_backend_find_existing "$SESSION_NAME") || return $?
     enter_session
 }
 
