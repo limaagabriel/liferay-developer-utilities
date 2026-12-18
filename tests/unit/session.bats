@@ -330,3 +330,51 @@ write_started_catalina_log() {
     [ -n "$select_line" ]
     [ "$select_line" -lt "$attach_line" ]
 }
+
+@test "start drives tmux with the recorded golden call sequence" {
+    export SHELL=/bin/bash
+    mkdir -p "$HOME/dev/projects/liferay-portal-feat"
+    stub_tmux_version "tmux 3.7c"
+    lp_stub mktemp 'echo "$HOME/tmpfile"'
+
+    run bash -c "'$_LP_SCRIPTS_DIR/commands/session/start.sh' feat < /dev/null"
+
+    local actual expected
+    actual=$(sed -e "s|$TEST_HOME|<HOME>|g" -e "s|$_LP_SCRIPTS_DIR|<SCRIPTS>|g" "$CALLS_LOG")
+    expected=$(cat <<'GOLDEN'
+tmux -V
+tmux has-session -t feat
+mktemp 
+tmux new-session -d -s feat -e LP_SESSION_NAME=feat -e LP_BRANCH=feat -e LP_WORKTREE_DIR=<HOME>/dev/projects/liferay-portal-feat -e LP_BUNDLE_DIR=<HOME>/dev/bundles/feat -n workspace -c <HOME>/dev/projects/liferay-portal-feat /bin/bash -ic "source <HOME>/tmpfile; exec /bin/bash"
+tmux set-option -t feat base-index 1
+tmux move-window -t feat:0 -t feat:1
+tmux set-option -t feat @lp-branch feat
+tmux show-option -t feat -qv @lp-description
+tmux show-option -t feat -qv @lp-status
+tmux set-option -t feat set-titles on
+tmux set-option -t feat set-titles-string #{?#{@lp-branch},#{@lp-branch},#S} #(<SCRIPTS>/commands/session/icon.sh #S)
+tmux show-option -t feat -qv @lp-description
+tmux show-option -t feat -qv @lp-status
+tmux set-option -t feat status-left   #{?#{@lp-branch},#{@lp-branch},#S}  #(<SCRIPTS>/commands/session/icon.sh #S)
+tmux set-option -t feat status-left-length 100
+tmux set-option -t feat status-interval 5
+tmux show-option -t feat -qv @lp-description
+tmux show-option -t feat -qv @lp-status
+tmux set-option -t feat set-titles on
+tmux set-option -t feat set-titles-string #{?#{@lp-branch},#{@lp-branch},#S} #(<SCRIPTS>/commands/session/icon.sh #S)
+tmux set-window-option -t feat window-status-format   #I:#W#F 
+tmux set-window-option -t feat window-status-current-format   #I:#W#F 
+mktemp 
+tmux new-window -t feat -n bundle -c <HOME>/dev/projects/liferay-portal-feat /bin/bash -ic "source <HOME>/tmpfile; exec /bin/bash"
+mktemp 
+tmux new-window -t feat -n git -c <HOME>/dev/projects/liferay-portal-feat /bin/bash -ic "source <HOME>/tmpfile; exec /bin/bash"
+tmux select-window -t feat:workspace
+tmux show-option -t feat -qv @lp-description
+tmux show-option -t feat -qv @lp-status
+tmux set-option -t feat set-titles on
+tmux set-option -t feat set-titles-string #{?#{@lp-branch},#{@lp-branch},#S} #(<SCRIPTS>/commands/session/icon.sh #S)
+tmux attach-session -t feat
+GOLDEN
+)
+    [ "$actual" = "$expected" ]
+}

@@ -1,6 +1,8 @@
 #!/bin/bash
 # lib/session.sh — Session management helpers for lp.
 
+source "$_LP_SCRIPTS_DIR/lib/session_backend.sh"
+
 # _lp_session_name <branch> — translate a branch name into a tmux-safe session name.
 # tmux reserves '.' and ':' as target separators (session:window.pane), so any
 # branch containing them (e.g. release-7.4.13.149) breaks `tmux -t` lookups.

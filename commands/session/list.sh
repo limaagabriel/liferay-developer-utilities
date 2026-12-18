@@ -4,89 +4,38 @@ lp_init_command "session" "list" "$@"
 source "$_LP_SCRIPTS_DIR/lib/session.sh"
 
 check_dependencies() {
-    if ! command -v tmux >/dev/null 2>&1; then
-        lp_error "'tmux' is not installed. Please install it to use sessions."
+    if ! _lp_session_backend "$BACKEND" installed; then
+        lp_error "'$BACKEND' is not installed. Please install it to use sessions."
         return 1 2>/dev/null || exit 1
     fi
 }
 
-get_tmux_info() {
-    tmux list-sessions -F '#{session_name}|#{session_windows}|#{session_attached}' 2>/dev/null
-}
-
-is_lp_session() {
-    local session="$1"
-    local branch
-    branch=$(tmux show-option -t "$session" -qv @lp-branch)
-    [[ -n "$branch" ]]
-}
-
-print_session_details() {
-    local session="$1"
-    local windows="$2"
-    local attached="$3"
-    
-    local status_parts=()
-    if [[ "$attached" -gt 0 ]]; then
-        status_parts+=("attached")
-    fi
-
-    local description
-    description=$(tmux show-option -t "$session" -qv @lp-description)
-    if [[ -n "$description" ]]; then
-        description=" — $description"
-    fi
-
-    local status_name
-    status_name=$(tmux show-option -t "$session" -qv @lp-status)
-    local emoji
-    emoji=$(_lp_status_emoji "$status_name")
-    
-    local status_emoji_part=""
-    if [[ -n "$emoji" ]]; then
-        status_emoji_part=" $emoji"
-    fi
-
-    if _lp_is_bundle_running "$session"; then
-        status_parts+=("bundle running")
-    fi
-
-    local status=""
-    if [[ ${#status_parts[@]} -gt 0 ]]; then
-        local IFS=','
-        status=" (${status_parts[*]})"
-    fi
-
-    lp_info "  $session ($windows windows)$status$status_emoji_part$description"
+print_lines() {
+    local line
+    while IFS= read -r line; do
+        lp_info "$line"
+    done <<< "$1"
 }
 
 list_sessions() {
-    local tmux_info
-    tmux_info=$(get_tmux_info)
-
-    if [[ -z "$tmux_info" ]]; then
-        lp_info "No active tmux sessions found."
+    local lines
+    if ! lines=$(_lp_session_backend "$BACKEND" list); then
+        lp_info "No active $BACKEND sessions found."
         return 0
     fi
 
     lp_info "Active Liferay Portal sessions:"
     lp_info "-------------------------------"
 
-    local found_any=false
-    while IFS='|' read -r session windows attached; do
-        [[ -z "$session" ]] && continue
-        if is_lp_session "$session"; then
-            print_session_details "$session" "$windows" "$attached"
-            found_any=true
-        fi
-    done <<< "$tmux_info"
-
-    if ! $found_any; then
+    if [[ -z "$lines" ]]; then
         lp_info "No active Liferay Portal sessions found."
+        return 0
     fi
+    print_lines "$lines"
 }
 
 main() {
+    BACKEND=$(_lp_session_backend_choose)
     check_dependencies || return $?
     list_sessions
 }

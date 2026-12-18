@@ -4,8 +4,8 @@ lp_init_command "session" "enter" "$@"
 source "$_LP_SCRIPTS_DIR/lib/session.sh"
 
 check_dependencies() {
-    if ! command -v tmux >/dev/null 2>&1; then
-        lp_error "'tmux' is not installed."
+    if ! _lp_session_backend "$BACKEND" installed; then
+        lp_error "'$BACKEND' is not installed."
         return 1 2>/dev/null || exit 1
     fi
 }
@@ -25,7 +25,7 @@ parse_arguments() {
 }
 
 validate_session() {
-    if ! tmux has-session -t "$SESSION_NAME" 2>/dev/null; then
+    if ! _lp_session_backend "$BACKEND" has "$SESSION_NAME"; then
         lp_error "Session '$SESSION_NAME' does not exist."
         return 1 2>/dev/null || exit 1
     fi
@@ -33,12 +33,12 @@ validate_session() {
 
 enter_session() {
     lp_info "Entering session '$SESSION_NAME'..."
-    _lp_set_tmux_titles "$SESSION_NAME" || return $?
-    tmux select-window -t "$SESSION_NAME:workspace" 2>/dev/null
-    tmux attach-session -t "$SESSION_NAME"
+    _lp_session_backend "$BACKEND" select_window "$SESSION_NAME" workspace 2>/dev/null || true
+    _lp_session_backend "$BACKEND" attach "$SESSION_NAME"
 }
 
 main() {
+    BACKEND=$(_lp_session_backend_choose)
     check_dependencies || return $?
     parse_arguments "$@" || return $?
     validate_session || return $?

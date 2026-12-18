@@ -3,23 +3,12 @@ source "$_LP_SCRIPTS_DIR/lib/init.sh"
 lp_init_command "session" "start" "$@"
 source "$_LP_SCRIPTS_DIR/lib/session.sh"
 
-tmux_supports_session_env() {
-    local version major minor
-    version=$(tmux -V | sed -n 's/^tmux \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p')
-    [[ -n "$version" ]] || return 0
-    read -r major minor <<< "$version"
-    (( major > 3 || (major == 3 && minor >= 2) ))
-}
-
 check_dependencies() {
-    if ! command -v tmux >/dev/null 2>&1; then
-        lp_error "'tmux' is not installed. Please install it to use sessions."
+    if ! _lp_session_backend "$BACKEND" installed; then
+        lp_error "'$BACKEND' is not installed. Please install it to use sessions."
         return 1 2>/dev/null || exit 1
     fi
-    if ! tmux_supports_session_env; then
-        lp_error "tmux 3.2 or newer is required to set session environment variables (found: $(tmux -V))."
-        return 1 2>/dev/null || exit 1
-    fi
+    _lp_session_backend "$BACKEND" check_start || return $?
 }
 
 parse_arguments() {
@@ -72,10 +61,9 @@ parse_arguments() {
 
 handle_existing_session() {
     SESSION_NAME=$(_lp_session_name "$BRANCH")
-    if tmux has-session -t "$SESSION_NAME" 2>/dev/null; then
+    if _lp_session_backend "$BACKEND" has "$SESSION_NAME"; then
         lp_info "Session '$SESSION_NAME' already exists. Attaching..."
-        _lp_set_tmux_titles "$SESSION_NAME"
-        tmux attach-session -t "$SESSION_NAME"
+        _lp_session_backend "$BACKEND" attach "$SESSION_NAME"
         return 0 2>/dev/null || exit 0
     fi
 }
@@ -158,34 +146,15 @@ echo "";
 EOF
 }
 
-setup_tmux_session() {
-    USER_SHELL="${SHELL:-bash}"
+setup_session() {
     lp_step "$CURRENT_STEP" "$TOTAL_STEPS" "Starting new session '$SESSION_NAME' at $WORKTREE_DIR"
 
     local tmp_workspace
     tmp_workspace=$(write_workspace_script)
 
-    tmux new-session -d -s "$SESSION_NAME" -e "LP_SESSION_NAME=$SESSION_NAME" -e "LP_BRANCH=$BRANCH" -e "LP_WORKTREE_DIR=$WORKTREE_DIR" -e "LP_BUNDLE_DIR=$BUNDLE_DIR" -n "workspace" -c "$WORKTREE_DIR" "$USER_SHELL -ic \"source $tmp_workspace; exec $USER_SHELL\"" || return $?
-
-    # Set base-index to 1 and move the first window from 0 to 1
-    tmux set-option -t "$SESSION_NAME" base-index 1 || return $?
-    tmux move-window -t "$SESSION_NAME:0" -t "$SESSION_NAME:1" 2>/dev/null || true
-
-    tmux set-option -t "$SESSION_NAME" @lp-branch "$BRANCH" || return $?
-
-    if [[ -n "$DESCRIPTION" ]]; then
-        tmux set-option -t "$SESSION_NAME" @lp-description "$DESCRIPTION" || return $?
-    fi
-
-    if [[ -n "$STATUS_NAME" ]]; then
-        tmux set-option -t "$SESSION_NAME" @lp-status "$STATUS_NAME" || return $?
-    fi
-
-    _lp_set_tmux_titles "$SESSION_NAME" || return $?
-
-    _lp_update_tmux_status_line "$SESSION_NAME" || return $?
-    tmux set-window-option -t "$SESSION_NAME" window-status-format "  #I:#W#F " || return $?
-    tmux set-window-option -t "$SESSION_NAME" window-status-current-format "  #I:#W#F " || return $?
+    _lp_session_backend "$BACKEND" new_session "$SESSION_NAME" "workspace" "$WORKTREE_DIR" "$tmp_workspace" \
+        "LP_SESSION_NAME=$SESSION_NAME" "LP_BRANCH=$BRANCH" "LP_WORKTREE_DIR=$WORKTREE_DIR" "LP_BUNDLE_DIR=$BUNDLE_DIR" || return $?
+    _lp_session_backend "$BACKEND" decorate "$SESSION_NAME" "$BRANCH" "$DESCRIPTION" "$STATUS_NAME" || return $?
 
     ((CURRENT_STEP++))
 }
@@ -204,7 +173,7 @@ add_bundle_window() {
     tmp_bundle=$(mktemp)
     get_bundle_command > "$tmp_bundle"
     echo "rm -f \"$tmp_bundle\"" >> "$tmp_bundle"
-    tmux new-window -t "$SESSION_NAME" -n "bundle" -c "$WORKTREE_DIR" "$USER_SHELL -ic \"source $tmp_bundle; exec $USER_SHELL\""
+    _lp_session_backend "$BACKEND" new_window "$SESSION_NAME" "bundle" "$WORKTREE_DIR" "$tmp_bundle"
 }
 
 add_git_window() {
@@ -212,7 +181,7 @@ add_git_window() {
     tmp_git=$(mktemp)
     get_git_command > "$tmp_git"
     echo "rm -f \"$tmp_git\"" >> "$tmp_git"
-    tmux new-window -t "$SESSION_NAME" -n "git" -c "$WORKTREE_DIR" "$USER_SHELL -ic \"source $tmp_git; exec $USER_SHELL\""
+    _lp_session_backend "$BACKEND" new_window "$SESSION_NAME" "git" "$WORKTREE_DIR" "$tmp_git"
 }
 
 add_standard_windows() {
@@ -236,7 +205,7 @@ add_custom_windows() {
                 tmp_custom=$(mktemp)
                 echo "source \"$_LP_SCRIPTS_DIR/lp.sh\"; lp worktree cd \"$BRANCH\" > /dev/null 2>&1; $CUSTOM_CMD" > "$tmp_custom"
                 echo "rm -f \"$tmp_custom\"" >> "$tmp_custom"
-                tmux new-window -t "$SESSION_NAME" -n "$CUSTOM_NAME" -c "$WORKTREE_DIR" "$USER_SHELL -ic \"source $tmp_custom; exec $USER_SHELL\"" || return $?
+                _lp_session_backend "$BACKEND" new_window "$SESSION_NAME" "$CUSTOM_NAME" "$WORKTREE_DIR" "$tmp_custom" || return $?
                 ((CURRENT_STEP++))
             fi
         done
@@ -253,6 +222,7 @@ get_total_steps() {
 }
 
 main() {
+    BACKEND=$(_lp_session_backend_choose)
     check_dependencies || return 1
     parse_arguments "$@" || return 1
     lp_branch_vars "$BRANCH" || return $?
@@ -262,11 +232,11 @@ main() {
     TOTAL_STEPS=$(get_total_steps)
     CURRENT_STEP=1
 
-    setup_tmux_session || return $?
+    setup_session || return $?
     add_standard_windows || return $?
     add_custom_windows || return $?
-    tmux select-window -t "$SESSION_NAME:workspace" || return $?
-    tmux attach-session -t "$SESSION_NAME"
+    _lp_session_backend "$BACKEND" select_window "$SESSION_NAME" "workspace" || return $?
+    _lp_session_backend "$BACKEND" attach "$SESSION_NAME"
 }
 
 main "$@"
