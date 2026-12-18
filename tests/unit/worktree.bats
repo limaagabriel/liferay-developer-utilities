@@ -45,6 +45,60 @@ teardown() {
     ! grep -q "worktree remove" "$CALLS_LOG"
 }
 
+@test "remove ends a branch's zellij session when zellij holds it" {
+    printf 'feat [Created 1m ago] \n' > "$TEST_HOME/sessions.txt"
+    lp_stub zellij "[[ \"\$1\" == list-sessions ]] && cat $TEST_HOME/sessions.txt; exit 0"
+    lp_stub tmux 1
+    lp_stub git 0
+
+    run "$_LP_SCRIPTS_DIR/commands/worktree/remove.sh" -y feat
+
+    [ "$status" -eq 0 ]
+    grep -q "^zellij delete-session --force feat$" "$CALLS_LOG"
+    ! grep -q "kill-session" "$CALLS_LOG"
+}
+
+@test "remove ends a dotted branch's tmux session under its sanitized name" {
+    lp_stub tmux 0
+    lp_stub git 0
+
+    run "$_LP_SCRIPTS_DIR/commands/worktree/remove.sh" -y rel-7.4
+
+    [ "$status" -eq 0 ]
+    grep -q "^tmux kill-session -t rel-7_4$" "$CALLS_LOG"
+}
+
+@test "remove rejects an unknown --backend" {
+    lp_stub git 0
+
+    run "$_LP_SCRIPTS_DIR/commands/worktree/remove.sh" -y --backend screen feat
+
+    [ "$status" -eq 1 ]
+    ! grep -q "worktree remove" "$CALLS_LOG"
+}
+
+@test "remove --backend narrows the session search to that backend" {
+    lp_stub tmux 0
+    lp_stub git 0
+
+    run "$_LP_SCRIPTS_DIR/commands/worktree/remove.sh" -y --backend zellij feat
+
+    [ "$status" -eq 0 ]
+    ! grep -q "kill-session" "$CALLS_LOG"
+}
+
+@test "remove fails before touching anything when the configured backend is invalid" {
+    echo 'SESSION_BACKEND="bogus"' >> "$XDG_CONFIG_HOME/lp/config"
+    lp_stub tmux 0
+    lp_stub git 0
+
+    run "$_LP_SCRIPTS_DIR/commands/worktree/remove.sh" -y feat
+
+    [ "$status" -eq 1 ]
+    ! grep -q "worktree remove" "$CALLS_LOG"
+    ! grep -q "kill-session" "$CALLS_LOG"
+}
+
 @test "add (sourced) stops before copying .serena when git worktree add fails" {
     mkdir -p "$HOME/dev/projects/liferay-portal/.serena"
     lp_stub git '[[ "$*" == *"worktree add"* ]] && exit 1; exit 0'

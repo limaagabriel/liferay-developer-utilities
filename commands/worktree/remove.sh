@@ -2,6 +2,7 @@
 source "$_LP_SCRIPTS_DIR/lib/init.sh"
 lp_init_command "worktree" "remove" "$@"
 source "$_LP_SCRIPTS_DIR/lib/database.sh"
+source "$_LP_SCRIPTS_DIR/lib/session.sh"
 
 parse_arguments() {
     DELETE_BRANCH=0
@@ -10,6 +11,10 @@ parse_arguments() {
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
+            --backend)
+                _lp_session_backend_take_flag "$2" || return $?
+                shift 2
+                ;;
             --branch|-b)  DELETE_BRANCH=1; shift ;;
             --yes|-y)     ASSUME_YES=1; shift ;;
             --verbose|-v) shift ;;
@@ -28,6 +33,7 @@ parse_arguments() {
 }
 
 validate_arguments() {
+    _lp_session_backend_choose >/dev/null || return $?
     for branch in "${BRANCHES[@]}"; do
         if [[ "$branch" == "master" || "$branch" == "ee" ]]; then
             lp_error "Cannot remove the $branch branch."
@@ -36,8 +42,8 @@ validate_arguments() {
     done
 }
 
-session_exists() {
-    tmux has-session -t "$1" 2>/dev/null
+session_backend_of() {
+    _lp_session_backend_find "$(_lp_session_name "$1")"
 }
 
 confirm_removal() {
@@ -49,7 +55,7 @@ confirm_removal() {
         echo "  Branch '$branch':"
         echo "    - worktree: $WORKTREE_DIR"
         echo "    - bundle:   $BUNDLE_DIR"
-        session_exists "$branch" && echo "    - session:  $branch"
+        session_backend_of "$branch" >/dev/null && echo "    - session:  $(_lp_session_name "$branch")"
         lp_database_exists "$branch" && echo "    - database: $branch"
         [[ "$DELETE_BRANCH" -eq 1 ]] && echo "    - branch:   $branch"
     done
@@ -62,8 +68,9 @@ confirm_removal() {
 
 count_branch_steps() {
     local branch="$1"
+    local backend="$2"
     local total=2
-    session_exists "$branch" && ((total++))
+    [[ -n "$backend" ]] && ((total++))
     lp_database_exists "$branch" && ((total++))
     [[ "$DELETE_BRANCH" -eq 1 ]] && ((total++))
     echo "$total"
@@ -73,13 +80,17 @@ process_branch() {
     local branch="$1"
     lp_branch_vars "$branch"
 
+    local session
+    session=$(_lp_session_name "$branch")
+    local backend
+    backend=$(session_backend_of "$branch")
     local total
-    total=$(count_branch_steps "$branch")
+    total=$(count_branch_steps "$branch" "$backend")
     local step=1
 
-    if session_exists "$branch"; then
+    if [[ -n "$backend" ]]; then
         lp_step $step $total "Stopping active session"
-        lp_run tmux kill-session -t "$branch" || return $?
+        lp_run _lp_session_backend "$backend" kill "$session" || return $?
         ((step++))
     fi
 

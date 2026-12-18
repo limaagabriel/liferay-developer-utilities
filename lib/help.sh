@@ -206,7 +206,7 @@ _lp_cmd_usage() {
         worktree/cd)      echo "lp worktree cd <branch>" ;;
         worktree/list)    echo "lp worktree list" ;;
         worktree/path)    echo "lp worktree path [--allow-missing] [branch]" ;;
-        worktree/remove)  echo "lp worktree remove [-b] [-y] [-v] <branch>..." ;;
+        worktree/remove)  echo "lp worktree remove [-b] [-y] [-v] [--backend <name>] <branch>..." ;;
         worktree/root)    echo "lp worktree root" ;;
         reference/get)    echo "lp reference get" ;;
         reference/set)    echo "lp reference set [-t|--this] [branch-name]" ;;
@@ -313,7 +313,9 @@ _lp_cmd_opts() {
             echo "  -b, --branch    Also delete the local branch"
             echo "  -y, --yes       Skip confirmation prompt"
             echo "  -v, --verbose   Show full git output"
+            echo "      --backend <name>  Only look for the branch's session on this backend (tmux or zellij)"
             echo "  -h, --help      Show this help"
+            echo "  Note: Without --backend, the session is ended on any installed backend."
             ;;
         worktree/root)
             echo "  -h, --help      Show this help"
