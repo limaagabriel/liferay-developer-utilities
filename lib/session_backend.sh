@@ -3,7 +3,7 @@
 _LP_SESSION_BACKENDS="tmux zellij"
 # Session creation is committed by `attach`: new_session, new_window and select_window may only
 # queue state (zellij builds one layout from them), so callers must always attach after them.
-_LP_SESSION_BACKEND_OPS="installed inside check_start has new_session decorate new_window select_window attach kill detach list welcome_text"
+_LP_SESSION_BACKEND_OPS="installed inside check_start has new_session decorate new_window select_window attach kill detach list welcome_text new_detached attach_hint"
 
 _lp_session_backend_names() {
     tr ' ' '\n' <<< "$_LP_SESSION_BACKENDS"

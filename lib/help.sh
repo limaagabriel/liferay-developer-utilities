@@ -271,7 +271,7 @@ _lp_cmd_usage() {
         git/update-master) echo "lp git update-master [-v]" ;;
         git/update-ee)    echo "lp git update-ee [-v]" ;;
         git/patch)        echo "lp git patch <url>" ;;
-        git/bisect)       echo "lp git bisect -g <good> -b <bad> [branch]" ;;
+        git/bisect)       echo "lp git bisect -g <good> -b <bad> [--backend <name>] [branch]" ;;
         self/update)      echo "lp self update [-v]" ;;
         modules/changed) echo "lp modules changed [options]" ;;
         modules/deploy)   echo "lp modules deploy [options] [module_path...]" ;;
@@ -598,6 +598,7 @@ _lp_cmd_opts() {
         git/bisect)
             echo "  -g, --good <commit>   The last known good commit (required)"
             echo "  -b, --bad <commit>    The first known bad commit (required)"
+            echo "      --backend <name>  Session backend: tmux (default) or zellij; overrides SESSION_BACKEND"
             echo "  -h, --help            Show this help"
             ;;
         self/update)

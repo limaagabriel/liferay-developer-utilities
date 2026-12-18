@@ -189,6 +189,21 @@ _lp_session_zellij_attach() {
     zellij attach "$session"
 }
 
+# _lp_session_zellij_new_detached <session> <cwd> <script> — a one-tab session, running in the background.
+_lp_session_zellij_new_detached() {
+    local session="$1"
+    local cwd="$2"
+    local script="$3"
+    local shell="${SHELL:-bash}"
+
+    _lp_session_zellij_delete_exited "$session" || return $?
+    (cd "$cwd" && zellij attach --create-background "$session" -- "$shell" -ic "source $script; exec $shell")
+}
+
+_lp_session_zellij_attach_hint() {
+    echo "zellij attach $1"
+}
+
 _lp_session_zellij_kill() {
     zellij delete-session --force "$1"
 }

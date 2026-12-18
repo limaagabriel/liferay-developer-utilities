@@ -95,6 +95,15 @@ _lp_session_tmux_attach() {
     tmux attach-session -t "$1"
 }
 
+# _lp_session_tmux_new_detached <session> <cwd> <script> — a one-window session, running in the background.
+_lp_session_tmux_new_detached() {
+    tmux new-session -d -s "$1" -c "$2" "$(_lp_session_tmux_launch_command "$3")"
+}
+
+_lp_session_tmux_attach_hint() {
+    echo "tmux attach -t $1"
+}
+
 _lp_session_tmux_kill() {
     tmux kill-session -t "$1"
 }

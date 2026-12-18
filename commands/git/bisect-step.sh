@@ -1,6 +1,7 @@
 #!/bin/bash
 
 source "$_LP_SCRIPTS_DIR/lib/init.sh"
+source "$_LP_SCRIPTS_DIR/lib/session.sh"
 
 abort_bisect() {
 	lp_error "$1"
@@ -8,25 +9,54 @@ abort_bisect() {
 	exit 128
 }
 
+parse_arguments() {
+	BRANCH_ARG=""
+
+	while [[ $# -gt 0 ]]; do
+		case "$1" in
+			--backend)
+				_lp_session_backend_take_flag "$2" || exit 128
+				shift 2
+				;;
+			--verbose|-v)
+				shift
+				;;
+			-*)
+				abort_bisect "Unknown option: $1"
+				;;
+			*)
+				[[ -z "$BRANCH_ARG" ]] && BRANCH_ARG="$1"
+				shift
+				;;
+		esac
+	done
+}
+
+select_backend() {
+	BACKEND=$(_lp_session_backend_choose) || exit 128
+	_lp_session_backend_require "$BACKEND" || exit 128
+}
+
 get_total_steps() {
 	local session_name="$1"
 	local bundle_dir="$2"
 	local total=1 # start build is always executed
 
-	tmux has-session -t "$session_name" 2>/dev/null && ((total++))
+	_lp_session_backend_find "$session_name" all >/dev/null && ((total++))
 	[[ -d "$bundle_dir" ]] && ((total++))
 	echo "$total"
 }
 
 clean_up_existing_session() {
 	local session_name="$1"
+	local old_backend
 
-	if tmux has-session -t "$session_name" 2>/dev/null; then
-		lp_step "$CURRENT_STEP" "$TOTAL_STEPS" "Cleaning up existing tmux session '$session_name'"
+	old_backend=$(_lp_session_backend_find "$session_name" all) || return 0
 
-		tmux kill-session -t "$session_name" || abort_bisect "Failed to clean up existing tmux session '$session_name'."
-		((CURRENT_STEP++))
-	fi
+	lp_step "$CURRENT_STEP" "$TOTAL_STEPS" "Cleaning up existing $old_backend session '$session_name'"
+
+	_lp_session_backend "$old_backend" kill "$session_name" || abort_bisect "Failed to clean up existing $old_backend session '$session_name'."
+	((CURRENT_STEP++))
 }
 
 remove_existing_bundle() {
@@ -40,12 +70,11 @@ remove_existing_bundle() {
 	fi
 }
 
-start_build_in_tmux() {
+start_build_session() {
 	local session_name="$1"
 	local worktree_dir="$2"
-	local user_shell="${SHELL:-bash}"
 
-	lp_step "$CURRENT_STEP" "$TOTAL_STEPS" "Starting build and bundle in tmux session '$session_name'"
+	lp_step "$CURRENT_STEP" "$TOTAL_STEPS" "Starting build and bundle in $BACKEND session '$session_name'"
 	lp_info "Command: lp bundle build -y && lp bundle start"
 
 	local tmp_bisect
@@ -53,10 +82,10 @@ start_build_in_tmux() {
 	echo "source \"$_LP_SCRIPTS_DIR/lp.sh\"; lp bundle build -y && lp bundle start" > "$tmp_bisect" || abort_bisect "Failed to write temporary build script."
 	echo "rm -f \"$tmp_bisect\"" >> "$tmp_bisect" || abort_bisect "Failed to write temporary build script."
 
-	tmux new-session -d -s "$session_name" -c "$worktree_dir" "$user_shell -ic \"source $tmp_bisect; exec $user_shell\"" || abort_bisect "Failed to start tmux session '$session_name'."
+	_lp_session_backend "$BACKEND" new_detached "$session_name" "$worktree_dir" "$tmp_bisect" || abort_bisect "Failed to start $BACKEND session '$session_name'."
 
 	lp_info "Monitoring the build:"
-	lp_info "  tmux attach -t $session_name"
+	lp_info "  $(_lp_session_backend "$BACKEND" attach_hint "$session_name")"
 	lp_info ""
 	((CURRENT_STEP++))
 }
@@ -95,11 +124,15 @@ get_user_verdict() {
 main() {
 	lp_init_command "git" "bisect-step" "$@"
 
-	local branch="$1"
+	parse_arguments "$@" || exit 128
+
+	local branch="$BRANCH_ARG"
 
 	if [[ -z "$branch" ]]; then
 		abort_bisect "Error: Branch name is required for bisect-step."
 	fi
+
+	select_backend || exit 128
 
 	lp_branch_vars "$branch" || abort_bisect "Failed to resolve branch vars for '$branch'."
 
@@ -120,7 +153,7 @@ main() {
 
 	clean_up_existing_session "$session_name" || return $?
 	remove_existing_bundle "$BUNDLE_DIR" || return $?
-	start_build_in_tmux "$session_name" "$WORKTREE_DIR" || return $?
+	start_build_session "$session_name" "$WORKTREE_DIR" || return $?
 	get_user_verdict "$current_commit"
 }
 
