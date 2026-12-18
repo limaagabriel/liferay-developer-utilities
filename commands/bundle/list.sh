@@ -67,6 +67,7 @@ list_table() {
 
 main() {
     parse_arguments "$@" || return $?
+    lp_port_shift > /dev/null || return $?
 
     if [[ $NAMES_ONLY -eq 1 ]]; then
         list_names

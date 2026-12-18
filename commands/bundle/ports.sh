@@ -38,7 +38,6 @@ port_for() {
     echo $((base + OFFSET))
 }
 
-_LP_MAX_PORT_OFFSET=99
 _LP_PORT_OFFSET_STEP=10
 
 offset_ports() {
@@ -98,15 +97,8 @@ find_free_offset() {
     return 1
 }
 
-is_plain_integer() {
-    local plain_integer='^(0|[1-9][0-9]*)$'
-    [[ "$1" =~ $plain_integer ]]
-}
-
 is_offset_in_range() {
-    is_plain_integer "$1" || return 1
-    [[ ${#1} -le ${#_LP_MAX_PORT_OFFSET} ]] || return 1
-    [[ "$1" -le "$_LP_MAX_PORT_OFFSET" ]]
+    lp_is_integer_in_range "$1" 0 "$_LP_MAX_PORT_OFFSET"
 }
 
 validate_requested_offset() {
@@ -354,7 +346,7 @@ apply_ports() {
     OFFSET=$(get_offset) || return $?
     lp_info "Using port offset: $OFFSET (Branch: $BRANCH)"
 
-    if ! is_plain_integer "$OFFSET"; then
+    if ! lp_is_plain_integer "$OFFSET"; then
         lp_error "Could not determine a valid port offset."
         return 1
     fi

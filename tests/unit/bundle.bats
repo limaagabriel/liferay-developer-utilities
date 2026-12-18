@@ -231,3 +231,163 @@ XML
     run lp_get_property "$HOME/p.properties" "a"
     [ -z "$output" ]
 }
+
+_write_feature_offset() {
+    mkdir -p "$BUNDLES_DIR/feature"
+    echo "$1" > "$BUNDLES_DIR/feature/$_LP_BUNDLE_OFFSET_FILE"
+}
+
+_source_port_lib() {
+    source "$_LP_SCRIPTS_DIR/lib/output.sh"
+    source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
+}
+
+@test "lp_bundle_port moves every port by PORT_BASELINE minus 8080 when offsets are on" {
+    BUNDLES_DIR="$HOME/dev/bundles"
+    _source_port_lib
+    export ENABLE_PORT_OFFSET=yes PORT_BASELINE=8100
+    _write_feature_offset 20
+
+    run lp_bundle_port http master
+    [ "$output" = "8100" ]
+
+    run lp_bundle_port http feature
+    [ "$output" = "8120" ]
+
+    run lp_bundle_port osgi feature
+    [ "$output" = "11351" ]
+}
+
+@test "lp_bundle_port ignores PORT_BASELINE when offsets are off" {
+    BUNDLES_DIR="$HOME/dev/bundles"
+    _source_port_lib
+    export ENABLE_PORT_OFFSET=no PORT_BASELINE=8100
+    _write_feature_offset 20
+
+    run lp_bundle_port http master
+    [ "$output" = "8080" ]
+
+    run lp_bundle_port http feature
+    [ "$output" = "8100" ]
+
+    run lp_bundle_port osgi master
+    [ "$output" = "11311" ]
+}
+
+@test "lp_bundle_port keeps the default ports when PORT_BASELINE is unset, empty or 8080" {
+    BUNDLES_DIR="$HOME/dev/bundles"
+    _source_port_lib
+    export ENABLE_PORT_OFFSET=yes
+    _write_feature_offset 20
+    unset PORT_BASELINE
+
+    run lp_bundle_port http master
+    [ "$output" = "8080" ]
+
+    PORT_BASELINE="" run lp_bundle_port http feature
+    [ "$output" = "8100" ]
+
+    PORT_BASELINE=8080 run lp_bundle_port http feature
+    [ "$output" = "8100" ]
+}
+
+@test "lp_bundle_port fails for an unknown kind" {
+    BUNDLES_DIR="$HOME/dev/bundles"
+    _source_port_lib
+    export ENABLE_PORT_OFFSET=yes
+
+    run lp_bundle_port nope master
+
+    [ "$status" -ne 0 ]
+    [ -z "$output" ]
+}
+
+@test "lp_bundle_port_table shifts every kind once" {
+    BUNDLES_DIR="$HOME/dev/bundles"
+    _source_port_lib
+    export ENABLE_PORT_OFFSET=yes PORT_BASELINE=8100
+
+    run lp_bundle_port_table master
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *$'http\t8100'* ]]
+    [[ "$output" == *$'jpda\t8020'* ]]
+    [[ "$output" == *$'osgi\t11331'* ]]
+}
+
+@test "lp_port_baseline_range derives the bounds from the port kinds" {
+    _source_port_lib
+
+    run lp_port_baseline_range
+
+    [ "$output" = "5104 30753" ]
+}
+
+@test "lp_port_shift accepts the edges of the baseline range" {
+    _source_port_lib
+    export ENABLE_PORT_OFFSET=yes
+
+    PORT_BASELINE=5104 run lp_port_shift
+    [ "$status" -eq 0 ]
+    [ "$output" = "-2976" ]
+
+    PORT_BASELINE=30753 run lp_port_shift
+    [ "$status" -eq 0 ]
+    [ "$output" = "22673" ]
+}
+
+@test "lp_port_shift rejects a baseline that is out of range or not a plain integer" {
+    _source_port_lib
+    export ENABLE_PORT_OFFSET=yes
+    local bad
+
+    for bad in 5103 30754 abc 08100 -20 99999999999999999999 "8100 " 'x[$(touch pwned)]'; do
+        PORT_BASELINE="$bad" run lp_port_shift
+        [ "$status" -ne 0 ]
+        [[ "$output" == *"between 5104 and 30753"* ]]
+    done
+    [ ! -e pwned ]
+}
+
+@test "lp_port_shift does not validate PORT_BASELINE when offsets are off" {
+    _source_port_lib
+    export ENABLE_PORT_OFFSET=no
+
+    PORT_BASELINE=abc run lp_port_shift
+
+    [ "$status" -eq 0 ]
+    [ "$output" = "0" ]
+}
+
+@test "lp_port adds the shift and the offset to the Liferay default" {
+    _source_port_lib
+
+    run lp_port https 20 20
+    [ "$output" = "8483" ]
+
+    run lp_port nope 0 0
+    [ "$status" -ne 0 ]
+}
+
+@test "info.sh prints the shifted port of a bundle" {
+    export ENABLE_PORT_OFFSET=yes PORT_BASELINE=8100
+    _lp_write_worktree_properties "$HOME/dev/projects/liferay-portal-feature" "$HOME/dev/bundles/feature"
+    mkdir -p "$HOME/dev/bundles/feature"
+    echo 20 > "$HOME/dev/bundles/feature/.worktree-port-offset"
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/info.sh" feature
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"8120"* ]]
+}
+
+@test "info.sh, list.sh, env.sh and worktree list.sh stop with one error for an invalid PORT_BASELINE" {
+    export ENABLE_PORT_OFFSET=yes PORT_BASELINE=abc
+    mkdir -p "$HOME/dev/bundles/master"
+    local script
+    for script in bundle/info.sh bundle/list.sh bundle/env.sh worktree/list.sh; do
+        run "$_LP_SCRIPTS_DIR/commands/$script"
+        [ "$status" -ne 0 ]
+        [ "$(grep -c "Invalid PORT_BASELINE" <<< "$output")" -eq 1 ]
+    done
+}

@@ -5,6 +5,9 @@ _LP_BUNDLE_META_FILE=".lp-bundle-meta"
 _LP_BUNDLE_OFFSET_FILE=".worktree-port-offset"
 
 _LP_PORT_KINDS="http https shutdown ajp osgi es-http es-transport arquillian dataguard glowroot jpda"
+_LP_MAX_PORT_OFFSET=99
+_LP_MIN_PORT=1024
+_LP_MAX_PORT=65535
 
 _lp_port_base() {
     case "$1" in
@@ -48,23 +51,84 @@ lp_bundle_offset() {
     fi
 }
 
+# lp_is_plain_integer <value> — returns 0 for a non-negative integer without leading zeros.
+lp_is_plain_integer() {
+    local plain_integer='^(0|[1-9][0-9]*)$'
+    [[ "$1" =~ $plain_integer ]]
+}
+
+# lp_is_integer_in_range <value> <low> <high> — returns 0 if value is a plain integer within [low, high].
+# The digit-count check keeps the numeric comparison clear of overflow.
+lp_is_integer_in_range() {
+    local value="$1"
+    local low="$2"
+    local high="$3"
+    lp_is_plain_integer "$value" || return 1
+    [[ ${#value} -le ${#high} ]] || return 1
+    [[ "$value" -ge "$low" && "$value" -le "$high" ]]
+}
+
+# lp_port_baseline_range — echo "<low> <high>": the HTTP ports for which every kind, up to the largest
+# offset, stays within the unprivileged port range.
+lp_port_baseline_range() {
+    local http_base kind base min_base max_base
+    http_base=$(_lp_port_base http)
+    for kind in $_LP_PORT_KINDS; do
+        base=$(_lp_port_base "$kind")
+        [[ -z "$min_base" || "$base" -lt "$min_base" ]] && min_base=$base
+        [[ -z "$max_base" || "$base" -gt "$max_base" ]] && max_base=$base
+    done
+    echo "$((_LP_MIN_PORT - min_base + http_base)) $((_LP_MAX_PORT - _LP_MAX_PORT_OFFSET - max_base + http_base))"
+}
+
+_lp_port_baseline_is_default() {
+    [[ -z "$PORT_BASELINE" || "$PORT_BASELINE" == "$(_lp_port_base http)" ]]
+}
+
+_lp_port_baseline_shift() {
+    local low high
+    read -r low high <<< "$(lp_port_baseline_range)"
+    lp_is_integer_in_range "$PORT_BASELINE" "$low" "$high" || {
+        lp_error "Invalid PORT_BASELINE '$PORT_BASELINE': expected an integer between $low and $high."
+        return 1
+    }
+    echo $((PORT_BASELINE - $(_lp_port_base http)))
+}
+
+# lp_port_shift — echo how far PORT_BASELINE moves every port from its Liferay default.
+# 0 when offsets are off or the baseline is unset or the default; returns 1 for an invalid baseline.
+lp_port_shift() {
+    lp_port_offset_enabled || { echo 0; return 0; }
+    _lp_port_baseline_is_default && { echo 0; return 0; }
+    _lp_port_baseline_shift
+}
+
+# lp_port <kind> <offset> <shift> — echo the port of a kind: Liferay default + shift + offset.
+lp_port() {
+    local base
+    base=$(_lp_port_base "$1")
+    [[ -n "$base" ]] || return 1
+    echo $((base + $3 + $2))
+}
+
 # lp_bundle_port <kind> <branch> — echo computed port for a kind.
 lp_bundle_port() {
     local kind="$1"
     local branch="$2"
-    local base offset
-    base=$(_lp_port_base "$kind")
-    [[ -z "$base" ]] && return 1
+    local port_shift offset
+    port_shift=$(lp_port_shift) || return $?
     offset=$(lp_bundle_offset "$branch")
-    echo $((base + offset))
+    lp_port "$kind" "$offset" "$port_shift"
 }
 
 # lp_bundle_port_table <branch> — print "kind\tport" lines for every known kind.
 lp_bundle_port_table() {
     local branch="$1"
-    local kind
+    local kind port_shift offset
+    port_shift=$(lp_port_shift) || return $?
+    offset=$(lp_bundle_offset "$branch")
     for kind in $_LP_PORT_KINDS; do
-        printf '%s\t%s\n' "$kind" "$(lp_bundle_port "$kind" "$branch")"
+        printf '%s\t%s\n' "$kind" "$(lp_port "$kind" "$offset" "$port_shift")"
     done
 }
 

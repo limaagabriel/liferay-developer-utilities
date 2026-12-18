@@ -103,6 +103,7 @@ list_git_worktrees() {
 
 main() {
     parse_arguments "$@" || return $?
+    lp_port_shift > /dev/null || return $?
     list_git_worktrees
 }
 

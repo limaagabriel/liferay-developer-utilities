@@ -31,6 +31,7 @@ parse_arguments() {
 
 main() {
     parse_arguments "$@" || return $?
+    lp_port_shift > /dev/null || return $?
 
     lp_branch_vars "$BRANCH" || return $?
     lp_validate_worktree || return $?

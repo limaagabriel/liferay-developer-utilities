@@ -31,11 +31,12 @@ parse_arguments() {
 
 main() {
     parse_arguments "$@" || return $?
+    lp_port_shift > /dev/null || return $?
 
     local offset http osgi
     offset=$(lp_bundle_offset "$BRANCH")
-    http=$(lp_bundle_port http "$BRANCH")
-    osgi=$(lp_bundle_port osgi "$BRANCH")
+    http=$(lp_bundle_port http "$BRANCH") || return $?
+    osgi=$(lp_bundle_port osgi "$BRANCH") || return $?
 
     echo "export LP_BUNDLE_BRANCH=\"$BRANCH\""
     echo "export LP_BUNDLE_PORT_OFFSET=\"$offset\""
