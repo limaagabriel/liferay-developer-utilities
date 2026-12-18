@@ -32,10 +32,7 @@ parse_arguments() {
 }
 
 port_for() {
-    local base
-    base=$(_lp_port_base "$1")
-    [[ -n "$base" ]] || { lp_error "Unknown port kind: $1"; return 1; }
-    echo $((base + OFFSET))
+    lp_port "$1" "$OFFSET" "$PORT_SHIFT" || { lp_error "Unknown port kind: $1"; return 1; }
 }
 
 _LP_PORT_OFFSET_STEP=10
@@ -44,7 +41,7 @@ offset_ports() {
     local offset=$1
     local kind
     for kind in $_LP_PORT_KINDS; do
-        echo $(( $(_lp_port_base "$kind") + offset ))
+        lp_port "$kind" "$offset" "$PORT_SHIFT"
     done
 }
 
@@ -342,6 +339,16 @@ configure_worktree_tests() {
     write_playwright_env "$portal_url"
 }
 
+master_skips_test_targets() {
+    [[ "$BRANCH" == "master" && "$PORT_SHIFT" -eq 0 ]] || return 1
+    [[ ! -e "$WORKTREE_DIR/.gradle/init.d/worktree-ports.gradle" ]]
+}
+
+announce_port_baseline() {
+    [[ "$PORT_SHIFT" -ne 0 ]] || return 0
+    lp_info "Using port baseline: $PORT_BASELINE (HTTP port $(port_for http))"
+}
+
 apply_ports() {
     OFFSET=$(get_offset) || return $?
     lp_info "Using port offset: $OFFSET (Branch: $BRANCH)"
@@ -350,6 +357,7 @@ apply_ports() {
         lp_error "Could not determine a valid port offset."
         return 1
     fi
+    announce_port_baseline || return $?
 
     OSGI_CONFIGS_DIR="$BUNDLE_DIR/osgi/configs"
     mkdir -p "$OSGI_CONFIGS_DIR" || return $?
@@ -360,7 +368,7 @@ apply_ports() {
     configure_arquillian_dataguard || return $?
     configure_glowroot || return $?
     configure_jpda || return $?
-    [[ "$BRANCH" == "master" ]] || configure_worktree_tests || return $?
+    master_skips_test_targets || configure_worktree_tests || return $?
 
     lp_success "Ports configured with offset $OFFSET."
 }
@@ -369,6 +377,7 @@ main() {
     parse_arguments "$@" || return $?
     validate_requested_offset || return $?
     validate_reassign || return $?
+    PORT_SHIFT=$(lp_port_shift) || return $?
     lp_branch_vars "$BRANCH" || return $?
     lp_validate_worktree || return $?
     lp_load_bundle_dir || return $?

@@ -626,3 +626,118 @@ _lp_feature_worktree() {
     [[ "$output" == *"--reassign is not allowed"* ]]
     [ ! -e "$HOME/dev/bundles/master/.worktree-port-offset" ]
 }
+
+_lp_make_master_fixture() {
+    MASTER_DIR="$HOME/dev/projects/liferay-portal"
+    MASTER_BUNDLE="$HOME/dev/bundles/master"
+    _lp_write_worktree_properties "$MASTER_DIR" "$MASTER_BUNDLE"
+    mkdir -p "$MASTER_BUNDLE/tomcat-x/conf" "$MASTER_BUNDLE/tomcat-x/bin" "$MASTER_DIR/modules/test/playwright"
+    echo "module.framework.properties.osgi.console=localhost:11311" > "$MASTER_BUNDLE/portal-ext.properties"
+    _lp_write_server_xml 8005 8080 8443 8009 > "$MASTER_BUNDLE/tomcat-x/conf/server.xml"
+    lp_stub nc 1
+}
+
+_lp_http_connector_port() {
+    sed -n 's#.*port="\([0-9]*\)" protocol="HTTP/1.1".*#\1#p' "$1" | head -1
+}
+
+@test "ports.sh writes baseline-shifted ports into server.xml and the worktree test targets" {
+    export ENABLE_PORT_OFFSET=yes PORT_BASELINE=8100
+    _lp_make_port_fixture feature 20
+    local worktree="$(_lp_feature_worktree)"
+    local server_xml="$HOME/dev/bundles/feature/tomcat-x/conf/server.xml"
+    mkdir -p "$worktree/modules/test/playwright"
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" feature
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Using port baseline: 8100 (HTTP port 8120)"* ]]
+    grep -q '<Server port="8045"' "$server_xml"
+    grep -q 'port="8120" protocol="HTTP/1.1"' "$server_xml"
+    grep -q 'port="8049"' "$server_xml"
+    grep -q 'port="8483"' "$server_xml"
+    grep -q 'redirectPort="8483"' "$server_xml"
+    [ "$(grep -c '^default.portal.url=http://localhost:8120$' "$worktree/test.testuser.properties")" -eq 1 ]
+    [ "$(grep -c '^systemProp.liferay.arquillian.port=32803$' "$worktree/test.testuser.properties")" -eq 1 ]
+    grep -q 'extension.portNumber = 8120$' "$worktree/.gradle/init.d/worktree-ports.gradle"
+    [ "$(cat "$worktree/modules/test/playwright/.env.local")" = "PORTAL_URL=http://localhost:8120" ]
+}
+
+@test "ports.sh puts master on the baseline and writes its test targets" {
+    export ENABLE_PORT_OFFSET=yes PORT_BASELINE=8100
+    _lp_make_master_fixture
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" master
+
+    [ "$status" -eq 0 ]
+    [ "$(_lp_http_connector_port "$MASTER_BUNDLE/tomcat-x/conf/server.xml")" = "8100" ]
+    grep -q '^default.portal.url=http://localhost:8100$' "$MASTER_DIR/test.testuser.properties"
+    grep -q 'extension.portNumber = 8100$' "$MASTER_DIR/.gradle/init.d/worktree-ports.gradle"
+    [ "$(cat "$MASTER_DIR/modules/test/playwright/.env.local")" = "PORTAL_URL=http://localhost:8100" ]
+}
+
+@test "ports.sh restores master's test targets to 8080 when the baseline returns to the default" {
+    export ENABLE_PORT_OFFSET=yes PORT_BASELINE=8100
+    _lp_make_master_fixture
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" master
+    [ "$status" -eq 0 ]
+
+    export PORT_BASELINE=8080
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" master
+
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"port baseline"* ]]
+    grep -q '^default.portal.url=http://localhost:8080$' "$MASTER_DIR/test.testuser.properties"
+    grep -q 'extension.portNumber = 8080$' "$MASTER_DIR/.gradle/init.d/worktree-ports.gradle"
+    [ "$(cat "$MASTER_DIR/modules/test/playwright/.env.local")" = "PORTAL_URL=http://localhost:8080" ]
+}
+
+@test "ports.sh leaves a never-shifted master untouched at the default baseline" {
+    export ENABLE_PORT_OFFSET=yes PORT_BASELINE=8080
+    _lp_make_master_fixture
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" master
+
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"port baseline"* ]]
+    [ ! -e "$MASTER_DIR/test.testuser.properties" ]
+    [ ! -e "$MASTER_DIR/.gradle/init.d" ]
+    [ ! -e "$MASTER_DIR/modules/test/playwright/.env.local" ]
+}
+
+@test "ports.sh rejects an out-of-range PORT_BASELINE before writing anything" {
+    export ENABLE_PORT_OFFSET=yes PORT_BASELINE=30754
+    _lp_make_port_fixture feature 3
+    rm "$HOME/dev/bundles/feature/.worktree-port-offset"
+    local server_xml="$HOME/dev/bundles/feature/tomcat-x/conf/server.xml"
+    cp "$server_xml" "$TEST_HOME/server.xml.before"
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" feature
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"between 5104 and 30753"* ]]
+    [ ! -e "$HOME/dev/bundles/feature/.worktree-port-offset" ]
+    cmp "$TEST_HOME/server.xml.before" "$server_xml"
+}
+
+@test "ports.sh picks the first offset whose shifted ports are free" {
+    export ENABLE_PORT_OFFSET=yes PORT_BASELINE=8100
+    _lp_fresh_port_fixture
+    lp_stub nc '[[ "${@: -1}" == 8039 ]] && exit 0; exit 1'
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" feature
+
+    [ "$status" -eq 0 ]
+    [ "$(cat "$HOME/dev/bundles/feature/.worktree-port-offset")" = "20" ]
+}
+
+@test "ports.sh ignores PORT_BASELINE when offsets are off" {
+    export ENABLE_PORT_OFFSET=no PORT_BASELINE=8100
+    _lp_make_port_fixture feature 3
+
+    run "$_LP_SCRIPTS_DIR/commands/bundle/ports.sh" feature
+
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"port baseline"* ]]
+    [ "$(_lp_http_connector_port "$HOME/dev/bundles/feature/tomcat-x/conf/server.xml")" = "8083" ]
+}
