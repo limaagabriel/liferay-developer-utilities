@@ -42,11 +42,30 @@ confirm_kill() {
     fi
 }
 
+bundle_owns_pid() {
+    local args dir="$BUNDLE_DIR"
+    args=$(ps -o args= -p "$1" 2>/dev/null)
+    while [[ "$dir" == *//* ]]; do
+        dir="${dir//\/\///}"
+    done
+    [[ "$args" == *"$dir/"* ]]
+}
+
+require_bundle_owns_pid() {
+    local pid="$1"
+    local port="$2"
+
+    bundle_owns_pid "$pid" && return 0
+    lp_error "Process $pid on port $port is not the server of bundle '$BRANCH'; refusing to kill it."
+    return 1
+}
+
 main() {
     parse_arguments "$@" || return $?
+    lp_branch_vars "$BRANCH" || return $?
 
     local port
-    port=$(lp_bundle_port http "$BRANCH")
+    port=$(lp_bundle_port http "$BRANCH") || return $?
 
     if [[ -z "$port" ]]; then
         lp_error "Could not resolve HTTP port for branch '$BRANCH'."
@@ -61,6 +80,7 @@ main() {
         return 0
     fi
 
+    require_bundle_owns_pid "$pid" "$port" || return $?
     confirm_kill "$pid" "$port" || return 0
 
     lp_step 1 1 "Killing bundle for '$BRANCH' (pid $pid, port $port)"
