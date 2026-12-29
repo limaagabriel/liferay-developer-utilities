@@ -9,8 +9,10 @@ setup() {
     PROPERTIES_FILE="$TMP_BUNDLE/portal-ext.properties"
 
     lp_branch_vars() { BUNDLE_DIR="$TMP_BUNDLE"; }
+    export _LP_TOOLBOX_MARKER="$TMP_BUNDLE/no-toolboxenv"
     docker() { return 1; }
     podman() { return 1; }
+    flatpak-spawn() { return 1; }
 
     source "$_LP_SCRIPTS_DIR/lib/database.sh"
 }

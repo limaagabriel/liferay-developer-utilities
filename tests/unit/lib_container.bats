@@ -6,6 +6,7 @@ setup() {
     lp_command_setup
     lp_stub docker 0
     lp_stub podman 0
+    lp_stub flatpak-spawn 0
 }
 
 teardown() {
@@ -21,7 +22,11 @@ _lp_in_shell() {
 }
 
 _assert_runs_on() {
-    local engine="$1"
+    _assert_calls "$1 ps -a"
+}
+
+_assert_calls() {
+    local expected="$1"
     local shell
     for shell in bash zsh; do
         command -v "$shell" > /dev/null || continue
@@ -30,8 +35,13 @@ _assert_runs_on() {
         run _lp_in_shell "$shell" lp_container ps -a
 
         [ "$status" -eq 0 ]
-        [ "$(cat "$CALLS_LOG")" = "$engine ps -a" ]
+        [ "$(cat "$CALLS_LOG")" = "$expected" ]
     done
+}
+
+_enter_toolbox() {
+    export _LP_TOOLBOX_MARKER="$TEST_HOME/toolboxenv"
+    touch "$_LP_TOOLBOX_MARKER"
 }
 
 _assert_refuses_with() {
@@ -125,4 +135,73 @@ _assert_refuses_with() {
         [ "$status" -eq 7 ]
         [ "$output" = "<exec><db><sh><-c><select 1; *>" ]
     done
+}
+
+@test "in a toolbox, podman runs on the host and the local podman is ignored" {
+    _enter_toolbox
+
+    export CONTAINER_ENGINE=podman
+    _assert_calls "flatpak-spawn --host podman ps -a"
+
+    lp_hide_bins docker
+    export CONTAINER_ENGINE=auto
+    _assert_calls "flatpak-spawn --host podman ps -a"
+}
+
+@test "in a toolbox, the host's podman needs no local podman" {
+    _enter_toolbox
+    lp_hide_bins podman
+    export CONTAINER_ENGINE=podman
+
+    _assert_calls "flatpak-spawn --host podman ps -a"
+}
+
+@test "in a toolbox, the host's podman receives the arguments unchanged and returns its exit status" {
+    _enter_toolbox
+    export CONTAINER_ENGINE=podman
+    lp_stub flatpak-spawn 'printf "<%s>" "$@"; exit 7'
+
+    run _lp_in_shell bash lp_container exec db sh -c "select 1; *"
+
+    [ "$status" -eq 7 ]
+    [ "$output" = "<--host><podman><exec><db><sh><-c><select 1; *>" ]
+}
+
+@test "in a toolbox, a missing flatpak-spawn is an error that names it" {
+    _enter_toolbox
+    lp_hide_bins flatpak-spawn
+    export CONTAINER_ENGINE=podman
+
+    _assert_refuses_with "flatpak-spawn is not installed (CONTAINER_ENGINE=podman)."
+}
+
+@test "in a toolbox, docker is used as today" {
+    _enter_toolbox
+
+    export CONTAINER_ENGINE=auto
+    _assert_runs_on docker
+
+    export CONTAINER_ENGINE=docker
+    _assert_runs_on docker
+}
+
+@test "outside a toolbox, flatpak-spawn is never called" {
+    export CONTAINER_ENGINE=podman
+    _assert_runs_on podman
+
+    lp_hide_bins docker
+    export CONTAINER_ENGINE=auto
+    _assert_runs_on podman
+}
+
+@test "the toolbox marker defaults to /run/.toolboxenv" {
+    unset _LP_TOOLBOX_MARKER
+    export CONTAINER_ENGINE=podman
+
+    run bash -c 'source "$_LP_SCRIPTS_DIR/lib/container.sh"
+        set -x
+        lp_container ps'
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"-e /run/.toolboxenv ]]"* ]]
 }

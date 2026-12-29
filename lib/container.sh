@@ -29,7 +29,21 @@ _lp_container_docker() {
     docker "$@"
 }
 
+_lp_in_toolbox() {
+    [[ -e "${_LP_TOOLBOX_MARKER:-/run/.toolboxenv}" ]]
+}
+
+# A toolbox has to share the host's containers, so its own podman is ignored.
+_lp_container_host_podman() {
+    _lp_container_require flatpak-spawn || return 1
+    flatpak-spawn --host podman "$@"
+}
+
 _lp_container_podman() {
+    if _lp_in_toolbox; then
+        _lp_container_host_podman "$@"
+        return
+    fi
     _lp_container_require podman || return 1
     podman "$@"
 }
@@ -39,6 +53,16 @@ lp_container() {
     local engine
     engine=$(lp_container_engine) || return 1
     "_lp_container_$engine" "$@"
+}
+
+# lp_container_logs_hint <name> — echo how to read <name>'s logs.
+lp_container_logs_hint() {
+    local engine note=""
+    engine=$(lp_container_engine) || return 1
+    if [[ "$engine" == "podman" ]] && _lp_in_toolbox; then
+        note=" (run it on the host)"
+    fi
+    echo "'$engine logs $1'$note"
 }
 
 # lp_container_state <name> — echo running, stopped or missing; return 1 when the

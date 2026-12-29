@@ -18,7 +18,8 @@ teardown() {
 
 # WHY: env -i proves no lp shell function, banner or inherited variable is needed.
 _bare() {
-    env -i HOME="$HOME" PATH="$HOME/bin:/usr/bin:/bin" CALLS_LOG="$CALLS_LOG" "$@"
+    env -i HOME="$HOME" PATH="$HOME/bin:/usr/bin:/bin" CALLS_LOG="$CALLS_LOG" \
+        _LP_TOOLBOX_MARKER="$_LP_TOOLBOX_MARKER" "$@"
 }
 
 @test "worktree path runs under env -i and prints one bare path" {

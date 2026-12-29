@@ -34,23 +34,52 @@ _use_engine() {
     done
 }
 
+_run_never_ready_start() {
+    local backend="$1"
+    local bin="$2"
+
+    lp_stub "$bin" '
+        if [[ "$*" == *"select 1"* && "$*" != *"from"* ]]; then exit 1; fi
+        exit 0
+    '
+    lp_stub sleep 0
+
+    run "$_LP_SCRIPTS_DIR/commands/$backend/start.sh" aaa
+}
+
 @test "start.sh gives up and shows the engine's logs hint when the container never becomes ready" {
     for engine in "${ENGINES[@]}"; do
         for backend in "${BACKENDS[@]}"; do
             _use_engine "$engine"
-            lp_stub "$engine" '
-                if [[ "$*" == *"select 1"* && "$*" != *"from"* ]]; then exit 1; fi
-                exit 0
-            '
-            lp_stub sleep 0
 
-            run "$_LP_SCRIPTS_DIR/commands/$backend/start.sh" aaa
+            _run_never_ready_start "$backend" "$engine"
 
             [ "$status" -ne 0 ]
             [[ "$output" == *"Check '$engine logs $backend'."* ]]
+            [[ "$output" != *"on the host"* ]]
             [[ "$output" != *"[3/3]"* ]]
             [ -z "$(grep 'create schema\|create database' "$CALLS_LOG")" ]
         done
+    done
+}
+
+@test "in a toolbox, the logs hint sends podman users to the host and leaves docker's hint alone" {
+    export _LP_TOOLBOX_MARKER="$TEST_HOME/toolboxenv"
+    touch "$_LP_TOOLBOX_MARKER"
+
+    for backend in "${BACKENDS[@]}"; do
+        _use_engine podman
+        _run_never_ready_start "$backend" flatpak-spawn
+
+        [ "$status" -ne 0 ]
+        [[ "$output" == *"Check 'podman logs $backend' (run it on the host)."* ]]
+
+        _use_engine docker
+        _run_never_ready_start "$backend" docker
+
+        [ "$status" -ne 0 ]
+        [[ "$output" == *"Check 'docker logs $backend'."* ]]
+        [[ "$output" != *"on the host"* ]]
     done
 }
 

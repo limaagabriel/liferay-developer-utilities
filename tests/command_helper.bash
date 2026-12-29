@@ -18,6 +18,7 @@ lp_command_setup() {
     export HOME="$TEST_HOME"
     export XDG_CONFIG_HOME="$HOME/.config"
     mkdir -p "$XDG_CONFIG_HOME/lp"
+    export _LP_TOOLBOX_MARKER="$TEST_HOME/no-toolboxenv"
 
     cat > "$XDG_CONFIG_HOME/lp/config" <<EOF
 BASE_PROJECT_DIR="$HOME/dev/projects"
@@ -38,6 +39,7 @@ EOF
     lp_stub zellij 1
     lp_stub docker 1
     lp_stub podman 1
+    lp_stub flatpak-spawn 1
 }
 
 lp_command_teardown() {
