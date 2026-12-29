@@ -46,9 +46,16 @@ session_backend_of() {
     _lp_session_backend_find "$(_lp_session_name "$1")"
 }
 
+database_not_checked_reason() {
+    local backend
+    backend=$(lp_database_stopped_backend "$1") || return 1
+    echo "not checked, the $backend container is not running"
+}
+
 confirm_removal() {
     [[ "$ASSUME_YES" -eq 1 ]] && return 0
 
+    local reason
     lp_info "The following will be removed:"
     for branch in "${BRANCHES[@]}"; do
         lp_branch_vars "$branch"
@@ -57,6 +64,7 @@ confirm_removal() {
         echo "    - bundle:   $BUNDLE_DIR"
         session_backend_of "$branch" >/dev/null && echo "    - session:  $(_lp_session_name "$branch")"
         lp_database_exists "$branch" && echo "    - database: $branch"
+        reason=$(database_not_checked_reason "$branch") && echo "    - database: $reason"
         [[ "$DELETE_BRANCH" -eq 1 ]] && echo "    - branch:   $branch"
     done
 
@@ -94,6 +102,16 @@ process_branch() {
         ((step++))
     fi
 
+    local reason
+    reason=$(database_not_checked_reason "$branch") \
+        && lp_info "Warning: database '$branch' $reason. It may be left behind."
+
+    if lp_database_exists "$branch"; then
+        lp_step $step $total "Dropping database '$branch'"
+        lp_run lp_database_drop "$branch" || return $?
+        ((step++))
+    fi
+
     lp_step $step $total "Removing worktree '$WORKTREE_DIR'"
     lp_run git -C "$MAIN_REPO_DIR" worktree remove "$WORKTREE_DIR" --force || return $?
     ((step++))
@@ -101,12 +119,6 @@ process_branch() {
     lp_step $step $total "Removing bundle '$BUNDLE_DIR'"
     lp_run rm -rf "$BUNDLE_DIR" || return $?
     ((step++))
-
-    if lp_database_exists "$branch"; then
-        lp_step $step $total "Dropping database '$branch'"
-        lp_run lp_database_drop "$branch" || return $?
-        ((step++))
-    fi
 
     if [[ "$DELETE_BRANCH" -eq 1 ]]; then
         lp_step $step $total "Deleting local branch '$branch'"

@@ -45,6 +45,73 @@ teardown() {
     ! grep -q "worktree remove" "$CALLS_LOG"
 }
 
+_stub_postgresql_branch() {
+    local branch="$1"
+    local drop_exit_code="$2"
+    mkdir -p "$HOME/dev/bundles/$branch"
+    echo "jdbc.default.driverClassName=org.postgresql.Driver" \
+        > "$HOME/dev/bundles/$branch/portal-ext.properties"
+    lp_stub docker "case \"\$*\" in
+        ps*) echo postgresql ;;
+        *pg_database*) echo 1 ;;
+        *'drop database'*) exit $drop_exit_code ;;
+    esac"
+    lp_stub tmux 1
+    lp_stub git 0
+}
+
+@test "remove drops the branch's database before deleting its worktree and bundle" {
+    _stub_postgresql_branch feat 0
+
+    run "$_LP_SCRIPTS_DIR/commands/worktree/remove.sh" -y -b feat
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"[1/4] Dropping database 'feat'"* ]]
+    [[ "$output" == *"[4/4] Deleting local branch 'feat'"* ]]
+    [ ! -d "$HOME/dev/bundles/feat" ]
+    local drop_line worktree_line
+    drop_line=$(grep -n 'drop database if exists "feat"' "$CALLS_LOG" | cut -d: -f1)
+    worktree_line=$(grep -n "worktree remove" "$CALLS_LOG" | cut -d: -f1)
+    [ "$drop_line" -lt "$worktree_line" ]
+}
+
+@test "remove keeps the worktree and bundle when dropping the database fails" {
+    _stub_postgresql_branch feat 1
+
+    run "$_LP_SCRIPTS_DIR/commands/worktree/remove.sh" -y -b feat
+
+    [ "$status" -eq 1 ]
+    [ -d "$HOME/dev/bundles/feat" ]
+    ! grep -q "worktree remove" "$CALLS_LOG"
+    ! grep -q "branch -D" "$CALLS_LOG"
+}
+
+@test "remove warns that the database was not checked when its container is stopped" {
+    _stub_postgresql_branch feat 0
+    lp_stub docker 0
+
+    run "$_LP_SCRIPTS_DIR/commands/worktree/remove.sh" -b feat <<< "y"
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"- database: not checked, the postgresql container is not running"* ]]
+    [[ "$output" == *"Warning: database 'feat' not checked"* ]]
+    [[ "$output" == *"[3/3] Deleting local branch 'feat'"* ]]
+    [ ! -d "$HOME/dev/bundles/feat" ]
+}
+
+@test "remove does not warn about a container for a hypersonic bundle" {
+    mkdir -p "$HOME/dev/bundles/feat"
+    : > "$HOME/dev/bundles/feat/portal-ext.properties"
+    lp_stub docker 0
+    lp_stub tmux 1
+    lp_stub git 0
+
+    run "$_LP_SCRIPTS_DIR/commands/worktree/remove.sh" -y feat
+
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"Warning"* ]]
+}
+
 @test "remove ends a branch's zellij session when zellij holds it" {
     printf 'feat [Created 1m ago] \n' > "$TEST_HOME/sessions.txt"
     lp_stub zellij "[[ \"\$1\" == list-sessions ]] && cat $TEST_HOME/sessions.txt; exit 0"
