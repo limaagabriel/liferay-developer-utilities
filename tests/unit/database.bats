@@ -11,6 +11,14 @@ teardown() {
 }
 
 BACKENDS=(mysql postgresql)
+ENGINES=(docker podman)
+
+_use_engine() {
+    export CONTAINER_ENGINE="$1"
+    lp_stub docker 1
+    lp_stub podman 1
+    : > "$CALLS_LOG"
+}
 
 @test "start.sh stops without waiting when creating the container fails" {
     for backend in "${BACKENDS[@]}"; do
@@ -26,20 +34,23 @@ BACKENDS=(mysql postgresql)
     done
 }
 
-@test "start.sh gives up and shows a docker logs hint when the container never becomes ready" {
-    for backend in "${BACKENDS[@]}"; do
-        lp_stub docker '
-            if [[ "$*" == *"select 1"* && "$*" != *"from"* ]]; then exit 1; fi
-            exit 0
-        '
-        lp_stub sleep 0
+@test "start.sh gives up and shows the engine's logs hint when the container never becomes ready" {
+    for engine in "${ENGINES[@]}"; do
+        for backend in "${BACKENDS[@]}"; do
+            _use_engine "$engine"
+            lp_stub "$engine" '
+                if [[ "$*" == *"select 1"* && "$*" != *"from"* ]]; then exit 1; fi
+                exit 0
+            '
+            lp_stub sleep 0
 
-        run "$_LP_SCRIPTS_DIR/commands/$backend/start.sh" aaa
+            run "$_LP_SCRIPTS_DIR/commands/$backend/start.sh" aaa
 
-        [ "$status" -ne 0 ]
-        [[ "$output" == *"docker logs"* ]]
-        [[ "$output" != *"[3/3]"* ]]
-        ! grep -q "create schema\|create database" "$CALLS_LOG"
+            [ "$status" -ne 0 ]
+            [[ "$output" == *"Check '$engine logs $backend'."* ]]
+            [[ "$output" != *"[3/3]"* ]]
+            [ -z "$(grep 'create schema\|create database' "$CALLS_LOG")" ]
+        done
     done
 }
 
@@ -89,40 +100,46 @@ BACKENDS=(mysql postgresql)
 }
 
 @test "remove.sh -y removes the container without prompting" {
-    for backend in "${BACKENDS[@]}"; do
-        : > "$CALLS_LOG"
-        lp_stub docker 0
+    for engine in "${ENGINES[@]}"; do
+        for backend in "${BACKENDS[@]}"; do
+            _use_engine "$engine"
+            lp_stub "$engine" 0
 
-        run "$_LP_SCRIPTS_DIR/commands/$backend/remove.sh" -y < /dev/null
+            run "$_LP_SCRIPTS_DIR/commands/$backend/remove.sh" -y < /dev/null
 
-        [ "$status" -eq 0 ]
-        grep -q "^docker rm -f -v $backend$" "$CALLS_LOG"
-        [[ "$output" != *"[y/N]"* ]]
+            [ "$status" -eq 0 ]
+            grep -q "^$engine rm -f -v $backend$" "$CALLS_LOG"
+            [[ "$output" != *"[y/N]"* ]]
+        done
     done
 }
 
 @test "remove.sh without -y aborts on a negative answer and removes nothing" {
-    for backend in "${BACKENDS[@]}"; do
-        : > "$CALLS_LOG"
-        lp_stub docker 0
+    for engine in "${ENGINES[@]}"; do
+        for backend in "${BACKENDS[@]}"; do
+            _use_engine "$engine"
+            lp_stub "$engine" 0
 
-        run bash -c "printf 'n\n' | \"$_LP_SCRIPTS_DIR/commands/$backend/remove.sh\""
+            run bash -c "printf 'n\n' | \"$_LP_SCRIPTS_DIR/commands/$backend/remove.sh\""
 
-        [ "$status" -eq 0 ]
-        [[ "$output" == *"Aborted."* ]]
-        [ -z "$(grep '^docker rm' "$CALLS_LOG")" ]
+            [ "$status" -eq 0 ]
+            [[ "$output" == *"Aborted."* ]]
+            [ -z "$(grep -E '^(docker|podman) rm' "$CALLS_LOG")" ]
+        done
     done
 }
 
 @test "stop.sh stops the container by name" {
-    for backend in "${BACKENDS[@]}"; do
-        : > "$CALLS_LOG"
-        lp_stub docker 0
+    for engine in "${ENGINES[@]}"; do
+        for backend in "${BACKENDS[@]}"; do
+            _use_engine "$engine"
+            lp_stub "$engine" 0
 
-        run bash -c "printf 'y\n' | \"$_LP_SCRIPTS_DIR/commands/$backend/stop.sh\""
+            run bash -c "printf 'y\n' | \"$_LP_SCRIPTS_DIR/commands/$backend/stop.sh\""
 
-        [ "$status" -eq 0 ]
-        grep -q "^docker stop $backend$" "$CALLS_LOG"
+            [ "$status" -eq 0 ]
+            grep -q "^$engine stop $backend$" "$CALLS_LOG"
+        done
     done
 }
 
@@ -139,18 +156,20 @@ BACKENDS=(mysql postgresql)
 }
 
 @test "start.sh starts an existing stopped container and never re-creates it" {
-    for backend in "${BACKENDS[@]}"; do
-        : > "$CALLS_LOG"
-        lp_stub docker "
-            if [[ \"\$*\" == 'ps -a '* ]]; then echo $backend; fi
-            exit 0
-        "
+    for engine in "${ENGINES[@]}"; do
+        for backend in "${BACKENDS[@]}"; do
+            _use_engine "$engine"
+            lp_stub "$engine" "
+                if [[ \"\$*\" == 'ps -a '* ]]; then echo $backend; fi
+                exit 0
+            "
 
-        run "$_LP_SCRIPTS_DIR/commands/$backend/start.sh" aaa
+            run "$_LP_SCRIPTS_DIR/commands/$backend/start.sh" aaa
 
-        [ "$status" -eq 0 ]
-        grep -q "^docker start $backend$" "$CALLS_LOG"
-        [ -z "$(grep '^docker run' "$CALLS_LOG")" ]
+            [ "$status" -eq 0 ]
+            grep -q "^$engine start $backend$" "$CALLS_LOG"
+            [ -z "$(grep -E '^(docker|podman) run' "$CALLS_LOG")" ]
+        done
     done
 }
 
@@ -170,22 +189,53 @@ BACKENDS=(mysql postgresql)
 }
 
 _assert_missing_container_is_created() {
-    local backend="$1"
-    local expected_call="$2"
-    : > "$CALLS_LOG"
-    lp_stub docker 0
+    local engine="$1"
+    local backend="$2"
+    local expected_args="$3"
+    _use_engine "$engine"
+    lp_stub "$engine" 0
 
     run "$_LP_SCRIPTS_DIR/commands/$backend/start.sh" aaa
 
     [ "$status" -eq 0 ]
-    grep -qxF -- "$expected_call" "$CALLS_LOG"
+    grep -qxF -- "$engine $expected_args" "$CALLS_LOG"
 }
 
 @test "start.sh creates a missing container with the full image name and port" {
-    _assert_missing_container_is_created mysql \
-        "docker run -d --name mysql -e MYSQL_ROOT_PASSWORD=root -p 3307:3306 docker.io/library/mysql:8.0.31 --max_allowed_packet=24M"
-    _assert_missing_container_is_created postgresql \
-        "docker run -d --name postgresql -e POSTGRES_PASSWORD=postgres -p 5433:5432 docker.io/library/postgres:16-alpine"
+    for engine in "${ENGINES[@]}"; do
+        _assert_missing_container_is_created "$engine" mysql \
+            "run -d --name mysql -e MYSQL_ROOT_PASSWORD=root -p 3307:3306 docker.io/library/mysql:8.0.31 --max_allowed_packet=24M"
+        _assert_missing_container_is_created "$engine" postgresql \
+            "run -d --name postgresql -e POSTGRES_PASSWORD=postgres -p 5433:5432 docker.io/library/postgres:16-alpine"
+    done
+}
+
+@test "CONTAINER_ENGINE in the lp config file selects the engine" {
+    echo "CONTAINER_ENGINE=podman" >> "$XDG_CONFIG_HOME/lp/config"
+
+    for backend in "${BACKENDS[@]}"; do
+        : > "$CALLS_LOG"
+        lp_stub podman 0
+
+        run "$_LP_SCRIPTS_DIR/commands/$backend/status.sh"
+
+        [ "$status" -eq 0 ]
+        grep -q '^podman ps ' "$CALLS_LOG"
+        [ -z "$(grep '^docker ' "$CALLS_LOG")" ]
+    done
+}
+
+@test "status fails on an unknown CONTAINER_ENGINE instead of reporting a state" {
+    export CONTAINER_ENGINE=nerdctl
+
+    for backend in "${BACKENDS[@]}"; do
+        run "$_LP_SCRIPTS_DIR/commands/$backend/status.sh"
+
+        [ "$status" -ne 0 ]
+        [[ "$output" == *"auto, docker, podman"* ]]
+        [[ "$output" != *"not running"* ]]
+        [ ! -s "$CALLS_LOG" ]
+    done
 }
 
 @test "status, start and drop say the engine is missing instead of reporting a state" {
@@ -198,7 +248,7 @@ _assert_missing_container_is_created() {
             run "$_LP_SCRIPTS_DIR/commands/$backend/$cmd.sh" $args
 
             [ "$status" -ne 0 ]
-            [[ "$output" == *"docker is not installed."* ]]
+            [[ "$output" == *"podman is not installed (CONTAINER_ENGINE=auto)."* ]]
             [[ "$output" != *"not running"* ]]
             [[ "$output" != *"Waiting"* ]]
         done

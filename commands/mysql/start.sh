@@ -42,7 +42,7 @@ wait_for_mysql_ready() {
     lp_step 2 3 "Waiting for MySQL to be ready"
     if ! lp_wait_until 120 probe_mysql_ready; then
         lp_error "MySQL did not become ready in time."
-        lp_error "Check 'docker logs mysql'."
+        lp_error "Check '$(lp_container_engine) logs mysql'."
         return 1
     fi
 }

@@ -12,7 +12,7 @@ _LP_SCRIPTS_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )/.." && pwd )"
 export _LP_SCRIPTS_DIR
 
 lp_command_setup() {
-    unset TMUX ZELLIJ ZELLIJ_SESSION_NAME
+    unset TMUX ZELLIJ ZELLIJ_SESSION_NAME CONTAINER_ENGINE
     export HOME_ORIG="$HOME"
     export TEST_HOME=$(mktemp -d)
     export HOME="$TEST_HOME"

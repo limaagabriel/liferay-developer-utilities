@@ -101,3 +101,33 @@ _lp_loaded_port_baseline() {
     [ "$status" -eq 0 ]
     grep -qx "SESSION_BACKEND=tmux" "$XDG_CONFIG_HOME/lp/config"
 }
+
+_lp_run_init_with_engine_answer() {
+    local answer="$1"
+    printf 'y\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n%s\n' "$answer" |
+        "$_LP_SCRIPTS_DIR/commands/config/init.sh"
+}
+
+@test "init writes the chosen container engine" {
+    run _lp_run_init_with_engine_answer "podman"
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Container engine (auto|docker|podman) [auto]"* ]]
+    grep -qx "CONTAINER_ENGINE=podman" "$XDG_CONFIG_HOME/lp/config"
+}
+
+@test "init defaults the container engine to auto" {
+    run _lp_run_init_with_engine_answer ""
+
+    [ "$status" -eq 0 ]
+    grep -qx "CONTAINER_ENGINE=auto" "$XDG_CONFIG_HOME/lp/config"
+}
+
+@test "re-running init with all defaults keeps a configured container engine" {
+    printf 'CONTAINER_ENGINE=docker\n' >> "$XDG_CONFIG_HOME/lp/config"
+
+    run _lp_run_init_with_engine_answer ""
+
+    [ "$status" -eq 0 ]
+    grep -qx "CONTAINER_ENGINE=docker" "$XDG_CONFIG_HOME/lp/config"
+}

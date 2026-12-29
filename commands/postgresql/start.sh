@@ -42,7 +42,7 @@ wait_for_postgresql_ready() {
     lp_step 2 3 "Waiting for PostgreSQL to be ready"
     if ! lp_wait_until 120 probe_postgresql_ready; then
         lp_error "PostgreSQL did not become ready in time."
-        lp_error "Check 'docker logs postgresql'."
+        lp_error "Check '$(lp_container_engine) logs postgresql'."
         return 1
     fi
 }

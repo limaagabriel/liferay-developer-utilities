@@ -108,6 +108,8 @@ To re-run the interactive setup:
 lp config init
 ```
 
+`CONTAINER_ENGINE` chooses what runs the MySQL and PostgreSQL servers: `docker`, `podman` or `auto` (the default: Docker when it is installed, otherwise Podman). Each engine keeps its own containers and databases, so switching engines does not move your data. `lp` never falls back to the other engine when the configured one is missing.
+
 ## Shortcuts (Aliases)
 
 If enabled during configuration (default: `yes`), `lp` provides several convenient aliases:

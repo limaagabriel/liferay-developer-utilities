@@ -69,8 +69,8 @@ _lp_ns_desc() {
         base)     echo "Manage reusable base bundles for fast cloning into worktrees" ;;
         portal)   echo "Liferay Portal development utilities" ;;
         playwright) echo "Playwright test utilities" ;;
-        mysql)    echo "Manage the MySQL Docker container" ;;
-        postgresql) echo "Manage the PostgreSQL Docker container" ;;
+        mysql)    echo "Manage the MySQL container" ;;
+        postgresql) echo "Manage the PostgreSQL container" ;;
         database) echo "Backend-aware database operations (routes to mysql, postgresql, or hypersonic)" ;;
         session)  echo "Manage tmux or zellij development sessions" ;;
         config)   echo "Manage per-user lp configuration" ;;
@@ -476,7 +476,7 @@ _lp_cmd_opts() {
             echo "  Note: after changing PORT_BASELINE (even by hand), re-run 'lp bundle ports <branch>' for each bundle and restart running ones"
             ;;
         mysql/reset)
-            echo "  -v, --verbose   Show full docker output"
+            echo "  -v, --verbose   Show full container output"
             echo "  -h, --help      Show this help"
             ;;
         mysql/remove)
@@ -486,7 +486,7 @@ _lp_cmd_opts() {
             ;;
         mysql/start)
             echo "  -r, --reset-db  Drop and recreate the database if it already exists"
-            echo "  -v, --verbose   Show full docker output"
+            echo "  -v, --verbose   Show full container output"
             echo "  -h, --help      Show this help"
             ;;
         postgresql/remove)
@@ -495,12 +495,12 @@ _lp_cmd_opts() {
             echo "  -h, --help      Show this help"
             ;;
         postgresql/reset)
-            echo "  -v, --verbose   Show full docker output"
+            echo "  -v, --verbose   Show full container output"
             echo "  -h, --help      Show this help"
             ;;
         postgresql/start)
             echo "  -r, --reset-db  Drop and recreate the database if it already exists"
-            echo "  -v, --verbose   Show full docker output"
+            echo "  -v, --verbose   Show full container output"
             echo "  -h, --help      Show this help"
             ;;
         session/list)

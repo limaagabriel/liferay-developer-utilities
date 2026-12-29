@@ -2,6 +2,7 @@
 
 setup() {
     load '../test_helper'
+    unset CONTAINER_ENGINE
     source "$_LP_SCRIPTS_DIR/lib/output.sh"
 
     TMP_BUNDLE="$(mktemp -d)"

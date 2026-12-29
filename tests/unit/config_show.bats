@@ -32,3 +32,19 @@ teardown() {
     [ "$status" -eq 0 ]
     [[ "$output" == *"SESSION_BACKEND            = tmux"* ]]
 }
+
+@test "config show lists the default container engine" {
+    run "$_LP_SCRIPTS_DIR/commands/config/show.sh"
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"CONTAINER_ENGINE           = auto"* ]]
+}
+
+@test "config show lists a configured container engine" {
+    printf 'CONTAINER_ENGINE=podman\n' >> "$XDG_CONFIG_HOME/lp/config"
+
+    run "$_LP_SCRIPTS_DIR/commands/config/show.sh"
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"CONTAINER_ENGINE           = podman"* ]]
+}
