@@ -381,3 +381,27 @@ _lp_bundle_format_age() {
         echo "$((diff/86400))d"
     fi
 }
+
+_LP_WARMUP_WAIT_ATTEMPTS="${_LP_WARMUP_WAIT_ATTEMPTS:-900}"
+_LP_WARMUP_REQUESTS="${_LP_WARMUP_REQUESTS:-3}"
+_LP_WARMUP_INTERVAL="${_LP_WARMUP_INTERVAL:-5}"
+
+# A timed-out request still counts: Tomcat accepted it, so the portal has seen it.
+_lp_bundle_http_reached() {
+    curl -s -o /dev/null --max-time 5 "http://localhost:$1/"
+    [[ $? -ne 7 ]]
+}
+
+# lp_bundle_warmup <http-port> — waits (bounded) for the port to accept
+# connections, then sends a few requests so the portal starts initializing.
+lp_bundle_warmup() {
+    local port="$1"
+    lp_wait_until "$_LP_WARMUP_WAIT_ATTEMPTS" _lp_bundle_http_reached "$port" || return 1
+    lp_info "Warm-up: port $port answered, sending $_LP_WARMUP_REQUESTS more requests"
+
+    local i
+    for ((i = 1; i <= _LP_WARMUP_REQUESTS; i++)); do
+        sleep "$_LP_WARMUP_INTERVAL"
+        curl -s -o /dev/null --max-time 60 "http://localhost:$port/"
+    done
+}

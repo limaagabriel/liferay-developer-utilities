@@ -226,7 +226,7 @@ _lp_cmd_usage() {
         bundle/db)        echo "lp bundle db [mysql|hypersonic|postgresql] [branch]" ;;
         bundle/properties) echo "lp bundle properties [options] [branch]" ;;
         bundle/ports)     echo "lp bundle ports [-p <offset> | -r] [branch]" ;;
-        bundle/start)     echo "lp bundle start [-v] [branch]" ;;
+        bundle/start)     echo "lp bundle start [--no-warmup] [-v] [branch]" ;;
         bundle/kill)      echo "lp bundle kill [-y|--yes] [-v] [branch]" ;;
         bundle/reset)     echo "lp bundle reset [-y|--yes] [-v] [branch]" ;;
         bundle/cd)        echo "lp bundle cd <branch>" ;;
@@ -424,6 +424,7 @@ _lp_cmd_opts() {
             echo "  -h, --help              Show this help"
             ;;
         bundle/start)
+            echo "  --no-warmup     Don't send the first HTTP requests that make the portal initialize"
             echo "  -v, --verbose   Show full ant output (catalina log always shown)"
             echo "  -h, --help      Show this help"
             ;;
@@ -775,6 +776,7 @@ _lp_cmd_examples() {
         bundle/start)
             echo "  lp bundle start main"
             echo "  lp bundle start           # uses current directory"
+            echo "  lp bundle start --no-warmup main"
             ;;
         bundle/kill)
             echo "  lp bundle kill"
