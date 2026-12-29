@@ -31,10 +31,8 @@ confirm_removal() {
 }
 
 remove_mysql_container() {
-    cd "$_LP_SCRIPTS_DIR/commands/mysql" || { return 1 2>/dev/null || exit 1; }
-
     lp_step 1 1 "Removing MySQL container"
-    lp_run docker compose -f template.yaml down -v || return $?
+    lp_run docker rm -f -v mysql || return $?
 }
 
 main() {

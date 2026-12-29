@@ -12,10 +12,10 @@ teardown() {
 
 BACKENDS=(mysql postgresql)
 
-@test "start.sh stops without waiting when compose up fails" {
+@test "start.sh stops without waiting when creating the container fails" {
     for backend in "${BACKENDS[@]}"; do
         lp_stub docker '
-            if [[ "$*" == *"compose"* && "$*" == *"up"* ]]; then exit 1; fi
+            if [[ "$1" == "run" ]]; then exit 1; fi
             exit 0
         '
 
@@ -29,7 +29,6 @@ BACKENDS=(mysql postgresql)
 @test "start.sh gives up and shows a docker logs hint when the container never becomes ready" {
     for backend in "${BACKENDS[@]}"; do
         lp_stub docker '
-            if [[ "$*" == *"compose"* && "$*" == *"up"* ]]; then exit 0; fi
             if [[ "$*" == *"select 1"* && "$*" != *"from"* ]]; then exit 1; fi
             exit 0
         '
@@ -73,11 +72,11 @@ BACKENDS=(mysql postgresql)
     done
 }
 
-@test "remove.sh and stop.sh stop without success output when compose fails" {
+@test "remove.sh and stop.sh stop without success output when the engine fails" {
     for backend in "${BACKENDS[@]}"; do
         for cmd in remove stop; do
             lp_stub docker '
-                if [[ "$*" == *"compose"* ]]; then exit 1; fi
+                if [[ "$1" == "rm" || "$1" == "stop" ]]; then exit 1; fi
                 exit 0
             '
 
@@ -97,7 +96,7 @@ BACKENDS=(mysql postgresql)
         run "$_LP_SCRIPTS_DIR/commands/$backend/remove.sh" -y < /dev/null
 
         [ "$status" -eq 0 ]
-        grep -q "compose.* down -v" "$CALLS_LOG"
+        grep -q "^docker rm -f -v $backend$" "$CALLS_LOG"
         [[ "$output" != *"[y/N]"* ]]
     done
 }
@@ -111,6 +110,80 @@ BACKENDS=(mysql postgresql)
 
         [ "$status" -eq 0 ]
         [[ "$output" == *"Aborted."* ]]
-        [ -z "$(grep ' down' "$CALLS_LOG")" ]
+        [ -z "$(grep '^docker rm' "$CALLS_LOG")" ]
     done
+}
+
+@test "stop.sh stops the container by name" {
+    for backend in "${BACKENDS[@]}"; do
+        : > "$CALLS_LOG"
+        lp_stub docker 0
+
+        run bash -c "printf 'y\n' | \"$_LP_SCRIPTS_DIR/commands/$backend/stop.sh\""
+
+        [ "$status" -eq 0 ]
+        grep -q "^docker stop $backend$" "$CALLS_LOG"
+    done
+}
+
+@test "start.sh makes the readiness probe use -h 127.0.0.1" {
+    for backend in "${BACKENDS[@]}"; do
+        : > "$CALLS_LOG"
+        lp_stub docker 0
+
+        run "$_LP_SCRIPTS_DIR/commands/$backend/start.sh" aaa
+
+        [ "$status" -eq 0 ]
+        [ -n "$(grep -- ' -h 127.0.0.1 .*select 1$' "$CALLS_LOG")" ]
+    done
+}
+
+@test "start.sh starts an existing stopped container and never re-creates it" {
+    for backend in "${BACKENDS[@]}"; do
+        : > "$CALLS_LOG"
+        lp_stub docker "
+            if [[ \"\$*\" == 'ps -a '* ]]; then echo $backend; fi
+            exit 0
+        "
+
+        run "$_LP_SCRIPTS_DIR/commands/$backend/start.sh" aaa
+
+        [ "$status" -eq 0 ]
+        grep -q "^docker start $backend$" "$CALLS_LOG"
+        [ -z "$(grep '^docker run' "$CALLS_LOG")" ]
+    done
+}
+
+@test "start.sh leaves a running container alone" {
+    for backend in "${BACKENDS[@]}"; do
+        : > "$CALLS_LOG"
+        lp_stub docker "
+            if [[ \"\$1\" == 'ps' ]]; then echo $backend; fi
+            exit 0
+        "
+
+        run "$_LP_SCRIPTS_DIR/commands/$backend/start.sh" aaa
+
+        [ "$status" -eq 0 ]
+        [ -z "$(grep -E '^docker (run|start)' "$CALLS_LOG")" ]
+    done
+}
+
+_assert_missing_container_is_created() {
+    local backend="$1"
+    local expected_call="$2"
+    : > "$CALLS_LOG"
+    lp_stub docker 0
+
+    run "$_LP_SCRIPTS_DIR/commands/$backend/start.sh" aaa
+
+    [ "$status" -eq 0 ]
+    grep -qxF -- "$expected_call" "$CALLS_LOG"
+}
+
+@test "start.sh creates a missing container with the full image name and port" {
+    _assert_missing_container_is_created mysql \
+        "docker run -d --name mysql -e MYSQL_ROOT_PASSWORD=root -p 3307:3306 docker.io/library/mysql:8.0.31 --max_allowed_packet=24M"
+    _assert_missing_container_is_created postgresql \
+        "docker run -d --name postgresql -e POSTGRES_PASSWORD=postgres -p 5433:5432 docker.io/library/postgres:16-alpine"
 }

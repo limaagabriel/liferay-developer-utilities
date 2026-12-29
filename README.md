@@ -7,7 +7,7 @@
 -   **Development Sessions**: The "bread and butter" of `lp`. It uses `tmux` (or `zellij`) to orchestrate a unified development environment (bundle logs, git, and workspace shell) in a single terminal.
 -   **Git Worktree Management**: Quickly add, switch, and remove branch-specific worktrees.
 -   **Server Bundles**: Automated bundle management tied to your active worktree.
--   **MySQL Support**: Easily start and reset the `lportal` database via Docker Compose.
+-   **MySQL Support**: Easily start and reset the `lportal` database.
 -   **Playwright Utilities**: Streamlined execution of portal tests.
 -   **Fuzzy Search**: Rapidly find and navigate to modules using `lp portal cdm` (requires `fzf`).
 -   **Tab Completion**: Seamless branch name auto-completion for all relevant commands.

@@ -19,24 +19,21 @@ done
 
 BRANCH="${BRANCH:-$(lp_get_reference_branch)}"
 
-prepare_environment() {
-    cd "$_LP_SCRIPTS_DIR/commands/postgresql" || { return 1 2>/dev/null || exit 1; }
-}
-
 start_postgresql_container() {
     lp_step 1 3 "Starting PostgreSQL container"
 
+    docker ps --format '{{.Names}}' | grep -q '^postgresql$' && return 0
+
     if docker ps -a --format '{{.Names}}' | grep -q '^postgresql$'; then
-        if ! docker ps --format '{{.Names}}' | grep -q '^postgresql$'; then
-            lp_run docker compose -f ./template.yaml up -d || return $?
-        fi
+        lp_run docker start postgresql || return $?
     else
-        lp_run docker compose -f ./template.yaml up -d || return $?
+        lp_run docker run -d --name postgresql -e POSTGRES_PASSWORD=postgres -p 5433:5432 \
+            docker.io/library/postgres:16-alpine || return $?
     fi
 }
 
 probe_postgresql_ready() {
-    docker exec postgresql psql -U postgres -c "select 1" &> /dev/null
+    docker exec postgresql psql -h 127.0.0.1 -U postgres -c "select 1" &> /dev/null
 }
 
 wait_for_postgresql_ready() {
@@ -71,7 +68,6 @@ initialize_database() {
 }
 
 main() {
-    prepare_environment || return $?
     start_postgresql_container || return $?
     wait_for_postgresql_ready || return $?
     initialize_database || return $?

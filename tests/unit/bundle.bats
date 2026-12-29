@@ -38,7 +38,7 @@ teardown() {
     _lp_write_worktree_properties "$HOME/dev/projects/liferay-portal" "$HOME/dev/bundles/master"
     export ENABLE_PORT_OFFSET=yes
     lp_stub docker '
-        if [[ "$*" == *"compose"* && "$*" == *"up"* ]]; then exit 1; fi
+        if [[ "$1" == "run" ]]; then exit 1; fi
         exit 0
     '
 

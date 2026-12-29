@@ -10,10 +10,8 @@ confirm_stop() {
 }
 
 stop_mysql_container() {
-    cd "$_LP_SCRIPTS_DIR/commands/mysql" || { return 1 2>/dev/null || exit 1; }
-
     lp_step 1 1 "Stopping MySQL container"
-    lp_run docker compose stop || return $?
+    lp_run docker stop mysql || return $?
 }
 
 main() {

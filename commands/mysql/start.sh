@@ -19,24 +19,21 @@ done
 
 BRANCH="${BRANCH:-$(lp_get_reference_branch)}"
 
-prepare_environment() {
-    cd "$_LP_SCRIPTS_DIR/commands/mysql" || { return 1 2>/dev/null || exit 1; }
-}
-
 start_mysql_container() {
     lp_step 1 3 "Starting MySQL container"
 
+    docker ps --format '{{.Names}}' | grep -q '^mysql$' && return 0
+
     if docker ps -a --format '{{.Names}}' | grep -q '^mysql$'; then
-        if ! docker ps --format '{{.Names}}' | grep -q '^mysql$'; then
-            lp_run docker compose -f ./template.yaml up -d || return $?
-        fi
+        lp_run docker start mysql || return $?
     else
-        lp_run docker compose -f ./template.yaml up -d || return $?
+        lp_run docker run -d --name mysql -e MYSQL_ROOT_PASSWORD=root -p 3307:3306 \
+            docker.io/library/mysql:8.0.31 --max_allowed_packet=24M || return $?
     fi
 }
 
 probe_mysql_ready() {
-    docker exec -e MYSQL_PWD=root mysql mysql -uroot -e "select 1" &> /dev/null
+    docker exec -e MYSQL_PWD=root mysql mysql -h 127.0.0.1 -uroot -e "select 1" &> /dev/null
 }
 
 wait_for_mysql_ready() {
@@ -70,7 +67,6 @@ initialize_database() {
 }
 
 main() {
-    prepare_environment || return $?
     start_mysql_container || return $?
     wait_for_mysql_ready || return $?
     initialize_database || return $?
