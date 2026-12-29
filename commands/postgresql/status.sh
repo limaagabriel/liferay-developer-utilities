@@ -1,15 +1,20 @@
 #!/bin/bash
 source "$_LP_SCRIPTS_DIR/lib/init.sh"
 lp_init_command "postgresql" "status" "$@"
+source "$_LP_SCRIPTS_DIR/lib/container.sh"
 
 list_databases() {
-    docker exec postgresql psql -U postgres -tAc \
-        "select datname from pg_database order by datname;" 2>/dev/null \
-        | grep -vE '^(postgres|template0|template1)$'
+    local all
+    all=$(lp_container exec postgresql psql -U postgres -tAc \
+        "select datname from pg_database order by datname;") || return 1
+    grep -vE '^(postgres|template0|template1)$' <<< "$all" || true
 }
 
 show_postgresql_status() {
-    if ! docker ps --format '{{.Names}}' | grep -q '^postgresql$'; then
+    local state
+    state=$(lp_container_state postgresql) || return $?
+
+    if [[ "$state" != "running" ]]; then
         lp_info "PostgreSQL container is not running."
         return 0
     fi
@@ -17,7 +22,10 @@ show_postgresql_status() {
     lp_success "PostgreSQL container is running."
 
     local dbs
-    dbs=$(list_databases)
+    dbs=$(list_databases) || {
+        lp_error "The PostgreSQL server did not answer."
+        return 1
+    }
 
     if [[ -z "$dbs" ]]; then
         lp_info "No user databases."

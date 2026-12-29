@@ -1,5 +1,6 @@
 #!/bin/bash
 source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
+source "$_LP_SCRIPTS_DIR/lib/container.sh"
 
 _lp_database_backend_from_file() {
     local properties_file="$1"
@@ -23,12 +24,6 @@ lp_database_backend() {
     _lp_database_backend_from_file "$BUNDLE_DIR/portal-ext.properties"
 }
 
-lp_database_runtime_running() {
-    local backend="$1"
-    [[ -z "$backend" ]] && return 1
-    docker ps --format '{{.Names}}' | grep -q "^${backend}$"
-}
-
 lp_database_exists() {
     local branch="$1"
     lp_branch_vars "$branch" || return 1
@@ -37,15 +32,19 @@ lp_database_exists() {
 
     local backend
     backend=$(_lp_database_backend_from_file "$properties_file")
-    lp_database_runtime_running "$backend" || return 1
+    [[ "$backend" == "hypersonic" ]] && return 1
+
+    local state
+    state=$(lp_container_state "$backend" 2>/dev/null) || return 1
+    [[ "$state" == "running" ]] || return 1
 
     case "$backend" in
         mysql)
-            [[ -n "$(docker exec -e MYSQL_PWD=root mysql mysql -uroot -N -e \
+            [[ -n "$(lp_container exec -e MYSQL_PWD=root mysql mysql -uroot -N -e \
                 "show databases like '$branch';" 2>/dev/null)" ]]
             ;;
         postgresql)
-            docker exec postgresql psql -U postgres -tAc \
+            lp_container exec postgresql psql -U postgres -tAc \
                 "select 1 from pg_database where datname='$branch';" 2>/dev/null | grep -q 1
             ;;
         *)
@@ -54,9 +53,20 @@ lp_database_exists() {
     esac
 }
 
-# lp_database_stopped_backend <branch> — echo the branch's database backend when its
-# container is not running; return 1 when it runs or the branch needs no container.
-lp_database_stopped_backend() {
+_lp_database_server_answers() {
+    case "$1" in
+        mysql)
+            lp_container exec -e MYSQL_PWD=root mysql mysql -uroot -e "select 1" &> /dev/null
+            ;;
+        postgresql)
+            lp_container exec postgresql psql -U postgres -c "select 1" &> /dev/null
+            ;;
+    esac
+}
+
+# lp_database_unchecked_reason <branch> — echo why the branch's database cannot be
+# looked up; return 1 when it can, or when the branch needs no container.
+lp_database_unchecked_reason() {
     local branch="$1"
     lp_branch_vars "$branch" || return 1
     local properties_file="$BUNDLE_DIR/portal-ext.properties"
@@ -65,8 +75,17 @@ lp_database_stopped_backend() {
     local backend
     backend=$(_lp_database_backend_from_file "$properties_file")
     [[ "$backend" == "hypersonic" ]] && return 1
-    lp_database_runtime_running "$backend" && return 1
-    echo "$backend"
+
+    local state
+    if ! state=$(lp_container_state "$backend"); then
+        echo "the container engine did not answer"
+    elif [[ "$state" != "running" ]]; then
+        echo "the $backend container is not running"
+    elif ! _lp_database_server_answers "$backend"; then
+        echo "the $backend server did not answer"
+    else
+        return 1
+    fi
 }
 
 lp_database_drop() {
@@ -79,11 +98,11 @@ lp_database_drop() {
     backend=$(_lp_database_backend_from_file "$properties_file")
     case "$backend" in
         mysql)
-            docker exec -e MYSQL_PWD=root mysql mysql -uroot -e \
+            lp_container exec -e MYSQL_PWD=root mysql mysql -uroot -e \
                 "drop database if exists \`$branch\`;"
             ;;
         postgresql)
-            docker exec postgresql psql -U postgres -c \
+            lp_container exec postgresql psql -U postgres -c \
                 "drop database if exists \"$branch\";"
             ;;
         *)

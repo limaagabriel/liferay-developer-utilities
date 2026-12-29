@@ -47,9 +47,9 @@ session_backend_of() {
 }
 
 database_not_checked_reason() {
-    local backend
-    backend=$(lp_database_stopped_backend "$1") || return 1
-    echo "not checked, the $backend container is not running"
+    local reason
+    reason=$(lp_database_unchecked_reason "$1") || return 1
+    echo "not checked, $reason"
 }
 
 confirm_removal() {

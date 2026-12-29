@@ -1,6 +1,7 @@
 #!/bin/bash
 source "$_LP_SCRIPTS_DIR/lib/init.sh"
 lp_init_command "mysql" "stop" "$@"
+source "$_LP_SCRIPTS_DIR/lib/container.sh"
 
 confirm_stop() {
     if ! lp_confirm "Stop the shared MySQL container? This will affect all running bundles using it."; then
@@ -11,7 +12,7 @@ confirm_stop() {
 
 stop_mysql_container() {
     lp_step 1 1 "Stopping MySQL container"
-    lp_run docker stop mysql || return $?
+    lp_run lp_container stop mysql || return $?
 }
 
 main() {

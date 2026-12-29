@@ -187,3 +187,115 @@ _assert_missing_container_is_created() {
     _assert_missing_container_is_created postgresql \
         "docker run -d --name postgresql -e POSTGRES_PASSWORD=postgres -p 5433:5432 docker.io/library/postgres:16-alpine"
 }
+
+@test "status, start and drop say the engine is missing instead of reporting a state" {
+    lp_hide_bins docker podman
+
+    for backend in "${BACKENDS[@]}"; do
+        for invocation in "status" "start aaa" "drop -y aaa"; do
+            read -r cmd args <<< "$invocation"
+
+            run "$_LP_SCRIPTS_DIR/commands/$backend/$cmd.sh" $args
+
+            [ "$status" -ne 0 ]
+            [[ "$output" == *"docker is not installed."* ]]
+            [[ "$output" != *"not running"* ]]
+            [[ "$output" != *"Waiting"* ]]
+        done
+    done
+}
+
+@test "status fails with the engine's own error when ps fails" {
+    for backend in "${BACKENDS[@]}"; do
+        lp_stub docker 'echo "Cannot connect to the daemon" >&2; exit 1'
+
+        run "$_LP_SCRIPTS_DIR/commands/$backend/status.sh"
+
+        [ "$status" -ne 0 ]
+        [[ "$output" == *"Cannot connect to the daemon"* ]]
+        [[ "$output" != *"not running"* ]]
+    done
+}
+
+@test "status fails when listing the stopped containers fails" {
+    for backend in "${BACKENDS[@]}"; do
+        : > "$CALLS_LOG"
+        lp_stub docker '
+            if [[ "$*" == "ps -a "* ]]; then exit 1; fi
+            exit 0
+        '
+
+        run "$_LP_SCRIPTS_DIR/commands/$backend/status.sh"
+
+        [ "$status" -ne 0 ]
+        [[ "$output" != *"not running"* ]]
+        grep -q '^docker ps -a ' "$CALLS_LOG"
+    done
+}
+
+@test "status fails when the running server does not answer" {
+    for backend in "${BACKENDS[@]}"; do
+        lp_stub docker "
+            if [[ \"\$1\" == 'ps' ]]; then echo $backend; exit 0; fi
+            exit 1
+        "
+
+        run "$_LP_SCRIPTS_DIR/commands/$backend/status.sh"
+
+        [ "$status" -ne 0 ]
+        [[ "$output" == *"server did not answer."* ]]
+        [[ "$output" != *"No user databases."* ]]
+        [[ "$output" != *"not running"* ]]
+    done
+}
+
+@test "status reports a stopped or missing container as not running" {
+    for backend in "${BACKENDS[@]}"; do
+        for listed_by_ps_all in "$backend" ""; do
+            lp_stub docker "
+                if [[ \"\$*\" == 'ps -a '* ]]; then echo $listed_by_ps_all; fi
+                exit 0
+            "
+
+            run "$_LP_SCRIPTS_DIR/commands/$backend/status.sh"
+
+            [ "$status" -eq 0 ]
+            [[ "$output" == *"container is not running."* ]]
+        done
+    done
+}
+
+@test "status lists no user databases when the server only has system ones" {
+    for pair in "mysql mysql" "postgresql postgres"; do
+        read -r backend system_db <<< "$pair"
+        lp_stub docker "
+            if [[ \"\$1\" == 'ps' ]]; then echo $backend; else echo $system_db; fi
+            exit 0
+        "
+
+        run "$_LP_SCRIPTS_DIR/commands/$backend/status.sh"
+
+        [ "$status" -eq 0 ]
+        [[ "$output" == *"No user databases."* ]]
+    done
+}
+
+@test "status lists the user databases and leaves the system ones out" {
+    for entry in "mysql information_schema mysql performance_schema sys" \
+            "postgresql postgres template0 template1"; do
+        read -r backend system_dbs <<< "$entry"
+        lp_stub docker "
+            if [[ \"\$1\" == 'ps' ]]; then echo $backend; exit 0; fi
+            printf '%s\n' $system_dbs feat
+        "
+
+        run "$_LP_SCRIPTS_DIR/commands/$backend/status.sh"
+
+        [ "$status" -eq 0 ]
+        [[ "$output" == *"Databases (1):"* ]]
+        [[ "$output" == *"- feat"* ]]
+        for system_db in $system_dbs; do
+            [[ "$output" != *"- $system_db"* ]]
+        done
+    done
+}

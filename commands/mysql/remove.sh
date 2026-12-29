@@ -1,6 +1,7 @@
 #!/bin/bash
 source "$_LP_SCRIPTS_DIR/lib/init.sh"
 lp_init_command "mysql" "remove" "$@"
+source "$_LP_SCRIPTS_DIR/lib/container.sh"
 
 parse_arguments() {
     ASSUME_YES=0
@@ -32,7 +33,7 @@ confirm_removal() {
 
 remove_mysql_container() {
     lp_step 1 1 "Removing MySQL container"
-    lp_run docker rm -f -v mysql || return $?
+    lp_run lp_container rm -f -v mysql || return $?
 }
 
 main() {

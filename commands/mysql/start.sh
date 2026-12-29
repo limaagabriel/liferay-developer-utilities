@@ -1,6 +1,7 @@
 #!/bin/bash
 source "$_LP_SCRIPTS_DIR/lib/init.sh"
 lp_init_command "mysql" "start" "$@"
+source "$_LP_SCRIPTS_DIR/lib/container.sh"
 
 BRANCH=""
 RESET_DB=0
@@ -22,18 +23,19 @@ BRANCH="${BRANCH:-$(lp_get_reference_branch)}"
 start_mysql_container() {
     lp_step 1 3 "Starting MySQL container"
 
-    docker ps --format '{{.Names}}' | grep -q '^mysql$' && return 0
+    local state
+    state=$(lp_container_state mysql) || return $?
 
-    if docker ps -a --format '{{.Names}}' | grep -q '^mysql$'; then
-        lp_run docker start mysql || return $?
-    else
-        lp_run docker run -d --name mysql -e MYSQL_ROOT_PASSWORD=root -p 3307:3306 \
+    if [[ "$state" == "stopped" ]]; then
+        lp_run lp_container start mysql || return $?
+    elif [[ "$state" == "missing" ]]; then
+        lp_run lp_container run -d --name mysql -e MYSQL_ROOT_PASSWORD=root -p 3307:3306 \
             docker.io/library/mysql:8.0.31 --max_allowed_packet=24M || return $?
     fi
 }
 
 probe_mysql_ready() {
-    docker exec -e MYSQL_PWD=root mysql mysql -h 127.0.0.1 -uroot -e "select 1" &> /dev/null
+    lp_container exec -e MYSQL_PWD=root mysql mysql -h 127.0.0.1 -uroot -e "select 1" &> /dev/null
 }
 
 wait_for_mysql_ready() {
@@ -49,20 +51,20 @@ initialize_database() {
     lp_step 3 3 "Creating database '$BRANCH'"
     
     local exists=0
-    if docker exec -e MYSQL_PWD=root mysql mysql -uroot -e "show databases;" | grep -q "^$BRANCH$"; then
+    if lp_container exec -e MYSQL_PWD=root mysql mysql -uroot -e "show databases;" | grep -q "^$BRANCH$"; then
         exists=1
     fi
 
     if [[ $exists -eq 1 && $RESET_DB -eq 1 ]]; then
         lp_info "Resetting database '$BRANCH'."
-        lp_run docker exec -e MYSQL_PWD=root mysql mysql -uroot -e "drop database if exists \`$BRANCH\`;" || return $?
+        lp_run lp_container exec -e MYSQL_PWD=root mysql mysql -uroot -e "drop database if exists \`$BRANCH\`;" || return $?
         exists=0
     fi
 
     if [[ $exists -eq 1 ]]; then
         lp_info "Database '$BRANCH' already exists, skipping creation."
     else
-        lp_run docker exec -e MYSQL_PWD=root mysql mysql -uroot -e "create schema \`$BRANCH\` default character set utf8;" || return $?
+        lp_run lp_container exec -e MYSQL_PWD=root mysql mysql -uroot -e "create schema \`$BRANCH\` default character set utf8;" || return $?
     fi
 }
 
