@@ -38,7 +38,7 @@ teardown() {
     _lp_write_worktree_properties "$HOME/dev/projects/liferay-portal" "$HOME/dev/bundles/master"
     export ENABLE_PORT_OFFSET=yes
     lp_stub docker '
-        if [[ "$*" == *"compose"* && "$*" == *"up"* ]]; then exit 1; fi
+        if [[ "$1" == "run" ]]; then exit 1; fi
         exit 0
     '
 
@@ -390,4 +390,127 @@ _source_port_lib() {
         [ "$status" -ne 0 ]
         [ "$(grep -c "Invalid PORT_BASELINE" <<< "$output")" -eq 1 ]
     done
+}
+
+setup_build() {
+    BUILD_BUNDLE="$HOME/dev/bundles/master"
+    _lp_write_worktree_properties "$HOME/dev/projects/liferay-portal" "$BUILD_BUNDLE"
+    mkdir -p "$BUILD_BUNDLE"
+    : > "$BUILD_BUNDLE/old-build"
+    echo "DEFAULT_DATABASE=\"$1\"" >> "$XDG_CONFIG_HOME/lp/config"
+    lp_stub ant 0
+}
+
+run_build_command() {
+    run "$_LP_SCRIPTS_DIR/commands/bundle/build.sh" "$@" master
+}
+
+calls_of() {
+    grep -E "^($1) " "$CALLS_LOG" || true
+}
+
+@test "build.sh with a failing engine keeps the old bundle and never runs ant" {
+    setup_build hypersonic
+    lp_stub docker 'echo "Cannot connect to the engine" >&2; exit 1'
+
+    local db
+    for db in mysql postgresql; do
+        : > "$CALLS_LOG"
+
+        run_build_command -y -d "$db"
+
+        [ "$status" -ne 0 ]
+        [[ "$output" == *"Cannot connect to the engine"* ]]
+        [ -f "$BUILD_BUNDLE/old-build" ]
+        [ -z "$(calls_of ant)" ]
+    done
+}
+
+@test "build.sh checks the engine for DEFAULT_DATABASE when -d is absent" {
+    local db
+    for db in mysql postgresql; do
+        setup_build "$db"
+        : > "$CALLS_LOG"
+
+        run_build_command -y
+
+        [ "$status" -ne 0 ]
+        [ -n "$(calls_of docker)" ]
+        [ -f "$BUILD_BUNDLE/old-build" ]
+        [ -z "$(calls_of ant)" ]
+    done
+}
+
+@test "build.sh --from-base with a failing engine keeps the old bundle" {
+    setup_build mysql
+    mkdir -p "$HOME/dev/bundles/.base/base1"
+
+    run_build_command -y --from-base base1 --no-refresh
+
+    [ "$status" -ne 0 ]
+    [ -f "$BUILD_BUNDLE/old-build" ]
+}
+
+@test "build.sh names a missing engine and keeps the old bundle" {
+    setup_build mysql
+    lp_hide_bins docker podman
+
+    run_build_command -y
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"podman is not installed"* ]]
+    [ -f "$BUILD_BUNDLE/old-build" ]
+    [ -z "$(calls_of ant)" ]
+}
+
+@test "build.sh -s still checks the engine when there is no bundle to skip" {
+    setup_build mysql
+    rm -rf "$BUILD_BUNDLE"
+
+    run_build_command -s
+
+    [ "$status" -ne 0 ]
+    [ ! -d "$BUILD_BUNDLE" ]
+    [ -z "$(calls_of ant)" ]
+}
+
+@test "build.sh -s that skips the build makes no engine call" {
+    setup_build mysql
+
+    run_build_command -s
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Skipping build"* ]]
+    [ -z "$(calls_of 'docker|podman|flatpak-spawn')" ]
+}
+
+@test "build.sh for Hypersonic builds without an engine call" {
+    setup_build mysql
+
+    run_build_command -y -d hypersonic
+
+    [ "$status" -eq 0 ]
+    [ -n "$(calls_of ant)" ]
+    [ -z "$(calls_of 'docker|podman|flatpak-spawn')" ]
+}
+
+@test "build.sh for the default Hypersonic database makes no engine call" {
+    setup_build hypersonic
+
+    run_build_command -y
+
+    [ "$status" -eq 0 ]
+    [ -n "$(calls_of ant)" ]
+    [ -z "$(calls_of 'docker|podman|flatpak-spawn')" ]
+}
+
+@test "build.sh with a working engine goes on to build" {
+    setup_build mysql
+    lp_stub docker 0
+
+    run_build_command -y
+
+    [ "$status" -eq 0 ]
+    [ ! -e "$BUILD_BUNDLE/old-build" ]
+    [ -n "$(calls_of ant)" ]
 }

@@ -2,6 +2,7 @@
 source "$_LP_SCRIPTS_DIR/lib/init.sh"
 lp_init_command "bundle" "build" "$@"
 source "$_LP_SCRIPTS_DIR/lib/bundle.sh"
+source "$_LP_SCRIPTS_DIR/lib/container.sh"
 
 parse_arguments() {
     VERBOSE=1
@@ -61,6 +62,16 @@ parse_arguments() {
         lp_error "--clean is not compatible with --from-base (no build step)."
         return 1 2>/dev/null || exit 1
     fi
+}
+
+# A build that cannot reach its database server must fail before it replaces the bundle.
+require_container_engine() {
+    local db_type="${DB_TYPE:-$DEFAULT_DATABASE}"
+
+    [[ "$db_type" == "mysql" || "$db_type" == "postgresql" ]] || return 0
+    [[ $SKIP_IF_EXISTS -eq 1 && -d "$BUNDLE_DIR" ]] && return 0
+
+    lp_container ps > /dev/null || return 1
 }
 
 prepare_bundle_directory() {
@@ -245,6 +256,7 @@ main() {
     lp_branch_vars "$BRANCH" || return $?
     lp_validate_worktree || return $?
     lp_load_bundle_dir || return $?
+    require_container_engine || return $?
 
     if [[ -n "$FROM_BASE" ]]; then
         build_from_base || return $?

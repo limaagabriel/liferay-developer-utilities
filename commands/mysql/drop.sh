@@ -1,6 +1,7 @@
 #!/bin/bash
 source "$_LP_SCRIPTS_DIR/lib/init.sh"
 lp_init_command "mysql" "drop" "$@"
+source "$_LP_SCRIPTS_DIR/lib/container.sh"
 
 parse_arguments() {
     ASSUME_YES=0
@@ -49,7 +50,7 @@ confirm_drop() {
 drop_database() {
     local branch="$1"
     lp_step "$CURRENT_STEP" "$TOTAL_STEPS" "Dropping database '$branch'"
-    lp_run docker exec -e MYSQL_PWD=root mysql mysql -uroot -e "drop database if exists \`$branch\`;" || return $?
+    lp_run lp_container exec -e MYSQL_PWD=root mysql mysql -uroot -e "drop database if exists \`$branch\`;" || return $?
     ((CURRENT_STEP++))
 }
 

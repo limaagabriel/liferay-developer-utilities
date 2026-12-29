@@ -110,6 +110,36 @@ _stub_postgresql_branch() {
 
     [ "$status" -eq 0 ]
     [[ "$output" != *"Warning"* ]]
+    [ -z "$(grep -E '^(docker|podman) ' "$CALLS_LOG")" ]
+}
+
+_assert_database_left_unchecked() {
+    local reason="$1"
+
+    run "$_LP_SCRIPTS_DIR/commands/worktree/remove.sh" -b feat <<< "y"
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"- database: not checked, $reason"* ]]
+    [[ "$output" == *"Warning: database 'feat' not checked, $reason. It may be left behind."* ]]
+    [ -z "$(grep 'drop database' "$CALLS_LOG")" ]
+    [ ! -d "$HOME/dev/bundles/feat" ]
+}
+
+@test "remove warns that the database was not checked when the engine does not answer" {
+    _stub_postgresql_branch feat 0
+    lp_stub docker 1
+
+    _assert_database_left_unchecked "the container engine did not answer"
+}
+
+@test "remove warns that the database was not checked when the server does not answer" {
+    _stub_postgresql_branch feat 0
+    lp_stub docker "case \"\$*\" in
+        ps*) echo postgresql ;;
+        *) exit 1 ;;
+    esac"
+
+    _assert_database_left_unchecked "the postgresql server did not answer"
 }
 
 @test "remove ends a branch's zellij session when zellij holds it" {

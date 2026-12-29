@@ -43,12 +43,13 @@ SESSION_CUSTOM_WINDOWS="${SESSION_CUSTOM_WINDOWS:=}"
 ENABLE_PORT_OFFSET="${ENABLE_PORT_OFFSET:=no}"
 PORT_BASELINE="${PORT_BASELINE:=8080}"
 SESSION_BACKEND="${SESSION_BACKEND:=tmux}"
+CONTAINER_ENGINE="${CONTAINER_ENGINE:=auto}"
 
 # ---------------------------------------------------------------------------
 # Warn for any expected variable that is still unset (task 2.6)
 # ---------------------------------------------------------------------------
 
-for _lp_var in BASE_PROJECT_DIR MAIN_REPO_NAME EE_REPO_NAME MAIN_REPO_DIR EE_REPO_DIR BUNDLES_DIR BASE_BUNDLES_DIR LIFERAY_USER ENABLE_AUTOCOMPLETE ENABLE_ALIASES WORKTREE_LIMIT DEFAULT_DATABASE ENABLE_PORT_OFFSET PORT_BASELINE SESSION_BACKEND; do
+for _lp_var in BASE_PROJECT_DIR MAIN_REPO_NAME EE_REPO_NAME MAIN_REPO_DIR EE_REPO_DIR BUNDLES_DIR BASE_BUNDLES_DIR LIFERAY_USER ENABLE_AUTOCOMPLETE ENABLE_ALIASES WORKTREE_LIMIT DEFAULT_DATABASE ENABLE_PORT_OFFSET PORT_BASELINE SESSION_BACKEND CONTAINER_ENGINE; do
     eval "_lp_val=\"\${$_lp_var}\""
     if [[ -z "$_lp_val" ]]; then
         echo "lp: warning: '$_lp_var' is unset after loading config." >&2

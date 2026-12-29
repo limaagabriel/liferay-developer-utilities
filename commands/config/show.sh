@@ -30,6 +30,7 @@ display_config_values() {
     lp_info "ENABLE_PORT_OFFSET         = $ENABLE_PORT_OFFSET"
     lp_info "PORT_BASELINE              = $PORT_BASELINE"
     lp_info "SESSION_BACKEND            = $SESSION_BACKEND"
+    lp_info "CONTAINER_ENGINE           = $CONTAINER_ENGINE"
 }
 
 main() {

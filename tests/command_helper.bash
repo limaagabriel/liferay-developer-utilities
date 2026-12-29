@@ -12,12 +12,13 @@ _LP_SCRIPTS_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )/.." && pwd )"
 export _LP_SCRIPTS_DIR
 
 lp_command_setup() {
-    unset TMUX ZELLIJ ZELLIJ_SESSION_NAME
+    unset TMUX ZELLIJ ZELLIJ_SESSION_NAME CONTAINER_ENGINE
     export HOME_ORIG="$HOME"
     export TEST_HOME=$(mktemp -d)
     export HOME="$TEST_HOME"
     export XDG_CONFIG_HOME="$HOME/.config"
     mkdir -p "$XDG_CONFIG_HOME/lp"
+    export _LP_TOOLBOX_MARKER="$TEST_HOME/no-toolboxenv"
 
     cat > "$XDG_CONFIG_HOME/lp/config" <<EOF
 BASE_PROJECT_DIR="$HOME/dev/projects"
@@ -36,9 +37,13 @@ EOF
     export CALLS_LOG="$TEST_HOME/calls.log"
     : > "$CALLS_LOG"
     lp_stub zellij 1
+    lp_stub docker 1
+    lp_stub podman 1
+    lp_stub flatpak-spawn 1
 }
 
 lp_command_teardown() {
+    export PATH="${_LP_PATH_BEFORE_HIDING:-$PATH}"
     rm -rf "$TEST_HOME"
     export HOME="$HOME_ORIG"
 }
@@ -64,6 +69,28 @@ lp_stub() {
         fi
     } > "$stub"
     chmod +x "$stub"
+}
+
+# lp_hide_bins <bin...>
+#
+# Makes the named programs unfindable, even when they are installed: PATH
+# becomes the stub folder plus a folder of links to every other program.
+lp_hide_bins() {
+    local links="$TEST_HOME/system-bin"
+    local dirs dir bin
+
+    _LP_PATH_BEFORE_HIDING="$PATH"
+    mkdir -p "$links"
+    IFS=: read -r -a dirs <<< "$PATH"
+    for dir in "${dirs[@]}"; do
+        [[ "$dir" == /* && -d "$dir" && "$dir" != "$TEST_HOME/bin" ]] || continue
+        ln -s "$dir"/* "$links/" 2>/dev/null || true
+    done
+
+    for bin in "$@"; do
+        rm -f "$links/$bin" "$TEST_HOME/bin/$bin"
+    done
+    export PATH="$TEST_HOME/bin:$links"
 }
 
 # lp_source_run <shell> <script> [args...]

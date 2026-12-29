@@ -2,12 +2,17 @@
 
 setup() {
     load '../test_helper'
+    unset CONTAINER_ENGINE
     source "$_LP_SCRIPTS_DIR/lib/output.sh"
 
     TMP_BUNDLE="$(mktemp -d)"
     PROPERTIES_FILE="$TMP_BUNDLE/portal-ext.properties"
 
     lp_branch_vars() { BUNDLE_DIR="$TMP_BUNDLE"; }
+    export _LP_TOOLBOX_MARKER="$TMP_BUNDLE/no-toolboxenv"
+    docker() { return 1; }
+    podman() { return 1; }
+    flatpak-spawn() { return 1; }
 
     source "$_LP_SCRIPTS_DIR/lib/database.sh"
 }
@@ -208,4 +213,66 @@ EOF
 @test "lp_database_jdbc_url_parts drops userinfo whose password contains an at sign" {
     run lp_database_jdbc_url_parts "jdbc:mysql://user:p@ss@host.local/db"
     [ "$output" = $'host.local\n\ndb' ]
+}
+
+_fake_engine() {
+    FAKE_ENGINE_SCRIPT="$1"
+    lp_container() {
+        echo "$*" >> "$TMP_BUNDLE/engine_calls"
+        eval "$FAKE_ENGINE_SCRIPT"
+    }
+}
+
+_use_driver() {
+    echo "jdbc.default.driverClassName=$1" > "$PROPERTIES_FILE"
+}
+
+@test "a hypersonic branch makes no engine call" {
+    _use_driver "org.hsqldb.jdbc.JDBCDriver"
+    _fake_engine 'return 0'
+
+    run lp_database_exists "test-branch"
+    [ "$status" -eq 1 ]
+    run lp_database_unchecked_reason "test-branch"
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
+    [ ! -e "$TMP_BUNDLE/engine_calls" ]
+}
+
+@test "lp_database_unchecked_reason says the engine did not answer" {
+    _use_driver "com.mysql.cj.jdbc.Driver"
+    _fake_engine 'return 1'
+
+    run lp_database_unchecked_reason "test-branch"
+    [ "$status" -eq 0 ]
+    [ "$output" = "the container engine did not answer" ]
+}
+
+@test "lp_database_unchecked_reason says a stopped or missing container is not running" {
+    _use_driver "com.mysql.cj.jdbc.Driver"
+    for listed_by_ps_all in "echo mysql" "return 0"; do
+        _fake_engine "[[ \"\$*\" != 'ps -a '* ]] || $listed_by_ps_all"
+
+        run lp_database_unchecked_reason "test-branch"
+        [ "$status" -eq 0 ]
+        [ "$output" = "the mysql container is not running" ]
+    done
+}
+
+@test "lp_database_unchecked_reason says the server did not answer" {
+    _use_driver "org.postgresql.Driver"
+    _fake_engine '[[ "$1" == "ps" ]] && echo postgresql'
+
+    run lp_database_unchecked_reason "test-branch"
+    [ "$status" -eq 0 ]
+    [ "$output" = "the postgresql server did not answer" ]
+}
+
+@test "lp_database_unchecked_reason returns 1 when the server answers" {
+    _use_driver "org.postgresql.Driver"
+    _fake_engine '[[ "$1" != "ps" ]] || echo postgresql'
+
+    run lp_database_unchecked_reason "test-branch"
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
 }

@@ -51,6 +51,7 @@ prompt_for_all_values() {
     prompt_for_value ENABLE_PORT_OFFSET_VAL "Enable per-bundle port offsets for parallel servers (yes/no)" "${ENABLE_PORT_OFFSET:-no}"
     prompt_for_value PORT_BASELINE_VAL "Port baseline: master's HTTP port when port offsets are on" "${PORT_BASELINE:-8080}"
     prompt_for_value SESSION_BACKEND_VAL "Session backend (tmux|zellij)" "${SESSION_BACKEND:-tmux}"
+    prompt_for_value CONTAINER_ENGINE_VAL "Container engine (auto|docker|podman)" "${CONTAINER_ENGINE:-auto}"
 }
 
 quote_for_config() {
@@ -92,6 +93,7 @@ SESSION_CUSTOM_WINDOWS=$session_custom_windows_literal
 ENABLE_PORT_OFFSET=$ENABLE_PORT_OFFSET_VAL
 PORT_BASELINE=$PORT_BASELINE_VAL
 SESSION_BACKEND=$SESSION_BACKEND_VAL
+CONTAINER_ENGINE=$CONTAINER_ENGINE_VAL
 EOF
 }
 

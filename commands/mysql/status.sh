@@ -1,14 +1,19 @@
 #!/bin/bash
 source "$_LP_SCRIPTS_DIR/lib/init.sh"
 lp_init_command "mysql" "status" "$@"
+source "$_LP_SCRIPTS_DIR/lib/container.sh"
 
 list_databases() {
-    docker exec -e MYSQL_PWD=root mysql mysql -uroot -N -e "show databases;" 2>/dev/null \
-        | grep -vE '^(information_schema|mysql|performance_schema|sys)$'
+    local all
+    all=$(lp_container exec -e MYSQL_PWD=root mysql mysql -uroot -N -e "show databases;") || return 1
+    grep -vE '^(information_schema|mysql|performance_schema|sys)$' <<< "$all" || true
 }
 
 show_mysql_status() {
-    if ! docker ps --format '{{.Names}}' | grep -q '^mysql$'; then
+    local state
+    state=$(lp_container_state mysql) || return $?
+
+    if [[ "$state" != "running" ]]; then
         lp_info "MySQL container is not running."
         return 0
     fi
@@ -16,7 +21,10 @@ show_mysql_status() {
     lp_success "MySQL container is running."
 
     local dbs
-    dbs=$(list_databases)
+    dbs=$(list_databases) || {
+        lp_error "The MySQL server did not answer."
+        return 1
+    }
 
     if [[ -z "$dbs" ]]; then
         lp_info "No user databases."

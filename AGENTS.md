@@ -13,6 +13,7 @@ Bash CLI tools for Liferay Portal dev workflows. Manages Git worktrees, server b
 - **Sessions:** `session` namespace orchestrates tmux (default) or zellij, chosen by `SESSION_BACKEND` or `--backend`, around a portal bundle, git UI (`lazygit`), and workspace shell. Core workflow.
 - **Config:** `config.sh` loads `~/.config/lp/config` (per-user).
 - **Libs:** `lib/init.sh` (`lp_init_command` setup helper), `lib/output.sh` (logging + exec helpers), `lib/help.sh` (help registry), `lib/worktree.sh`, `lib/session.sh`.
+- **Containers:** `lib/container.sh` (`lp_container`) is the only place that runs Docker or Podman, chosen by `CONTAINER_ENGINE`.
 - **Completions:** `completions.sh` — branch-name tab-completion.
 - **Aliases:** `aliases.sh` exposes `cdm` → `lp portal cdm`, `gw` → `lp portal gw`.
 - **Query entry point:** `bin/lp-query <namespace> <command> [args…]` — read-only, banner-free, works without the `lp` shell function (safe for scripts, agents, non-interactive shells). It runs only the commands in `_LP_QUERY_CMDS` (`lib/init.sh`); anything else exits 2.

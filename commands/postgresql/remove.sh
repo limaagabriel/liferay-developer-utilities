@@ -1,6 +1,7 @@
 #!/bin/bash
 source "$_LP_SCRIPTS_DIR/lib/init.sh"
 lp_init_command "postgresql" "remove" "$@"
+source "$_LP_SCRIPTS_DIR/lib/container.sh"
 
 parse_arguments() {
     ASSUME_YES=0
@@ -31,10 +32,8 @@ confirm_removal() {
 }
 
 remove_postgresql_container() {
-    cd "$_LP_SCRIPTS_DIR/commands/postgresql" || { return 1 2>/dev/null || exit 1; }
-
     lp_step 1 1 "Removing PostgreSQL container"
-    lp_run docker compose -f template.yaml down -v || return $?
+    lp_run lp_container rm -f -v postgresql || return $?
 }
 
 main() {
