@@ -54,6 +54,21 @@ lp_database_exists() {
     esac
 }
 
+# lp_database_stopped_backend <branch> — echo the branch's database backend when its
+# container is not running; return 1 when it runs or the branch needs no container.
+lp_database_stopped_backend() {
+    local branch="$1"
+    lp_branch_vars "$branch" || return 1
+    local properties_file="$BUNDLE_DIR/portal-ext.properties"
+    [[ -f "$properties_file" ]] || return 1
+
+    local backend
+    backend=$(_lp_database_backend_from_file "$properties_file")
+    [[ "$backend" == "hypersonic" ]] && return 1
+    lp_database_runtime_running "$backend" && return 1
+    echo "$backend"
+}
+
 lp_database_drop() {
     local branch="$1"
     lp_branch_vars "$branch" || return 1
